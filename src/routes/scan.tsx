@@ -1,0 +1,283 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Camera, ImageUp, RotateCw, ArrowLeft, ArrowRight, Rocket, RefreshCw } from "lucide-react";
+import { PageShell } from "@/components/site/PageShell";
+import { Confetti } from "@/components/site/Confetti";
+import { CornerCropper } from "@/components/scan/CornerCropper";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
+import { CHARACTERS, demoSvg, getCharacter } from "@/lib/characters/registry";
+import { FRAME, FRAME_INSET } from "@/lib/characters/sheet";
+import { makeCutout, warpQuad, type Pt, type Px } from "@/lib/image-processing";
+import { checkName, NAME_MAX } from "@/lib/name-filter";
+import { canvasToBase64Png } from "@/lib/svg-raster";
+import { submitScan } from "@/lib/world.functions";
+
+export const Route = createFileRoute("/scan")({
+  head: () => ({
+    meta: [
+      { title: "Scan Your Drawing — StoryWorld Live" },
+      { name: "description", content: "Scan your colored sheet and launch your character into the live world." },
+      { property: "og:title", content: "Scan Your Drawing — StoryWorld Live" },
+      { property: "og:description", content: "Snap your colored sheet and send it to the big screen." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: ScanPage,
+});
+
+const OUT_W = 560;
+const OUT_H = Math.round((OUT_W * FRAME.h) / FRAME.w);
+const DEFAULT_CORNERS: Pt[] = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
+const RESET_SECONDS = 20;
+
+type Step = 1 | 2 | 3 | 4;
+
+function loadToCanvas(file: File): Promise<HTMLCanvasElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+    img.src = url;
+  });
+}
+
+function rotate90(src: HTMLCanvasElement) {
+  const c = document.createElement("canvas");
+  c.width = src.height; c.height = src.width;
+  const g = c.getContext("2d")!;
+  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
+  return c;
+}
+
+function toPx(c: HTMLCanvasElement): Px {
+  const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+  return { data: d.data, width: d.width, height: d.height };
+}
+
+function BigStep({ n, label, active }: { n: number; label: string; active: boolean }) {
+  return (
+    <li className={`flex items-center gap-2 rounded-full px-4 py-2 font-display text-lg ${active ? "bg-secondary text-secondary-foreground" : "bg-card text-muted-foreground"}`}>
+      <span className="flex size-7 items-center justify-center rounded-full bg-card/30 font-bold">{n}</span>
+      <span className="hidden sm:inline">{label}</span>
+    </li>
+  );
+}
+
+function ScanPage() {
+  const [step, setStep] = useState<Step>(1);
+  const [characterId, setCharacterId] = useState<string | null>(null);
+  const [source, setSource] = useState<HTMLCanvasElement | null>(null);
+  const [corners, setCorners] = useState<Pt[]>(DEFAULT_CORNERS);
+  const [cleanup, setCleanup] = useState(50);
+  const [vibrancy, setVibrancy] = useState(35);
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
+  const [result, setResult] = useState<{ approved: boolean } | null>(null);
+  const [countdown, setCountdown] = useState(RESET_SECONDS);
+  const [hasCut, setHasCut] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const straight = useRef<Px | null>(null);
+  const cutout = useRef<HTMLCanvasElement | null>(null);
+  const previewRef = useRef<HTMLCanvasElement>(null);
+  const submit = useServerFn(submitScan);
+  const def = characterId ? getCharacter(characterId) : undefined;
+  const nameCheck = checkName(name);
+
+  const reset = useCallback(() => {
+    setStep(1); setCharacterId(null); setSource(null); setCorners(DEFAULT_CORNERS);
+    setCleanup(50); setVibrancy(35); setName(""); setStatus("idle"); setResult(null);
+    straight.current = null; cutout.current = null; setHasCut(false); setCountdown(RESET_SECONDS);
+  }, []);
+
+  // after launch, return to step 1 and clear everything from memory
+  useEffect(() => {
+    if (step !== 4) return;
+    setCountdown(RESET_SECONDS);
+    const iv = setInterval(() => setCountdown((c) => c - 1), 1000);
+    const to = setTimeout(reset, RESET_SECONDS * 1000);
+    return () => { clearInterval(iv); clearTimeout(to); };
+  }, [step, reset]);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setLoadError(null);
+    try {
+      setSource(await loadToCanvas(file));
+      setCorners(DEFAULT_CORNERS);
+      setStep(2);
+    } catch {
+      setLoadError("That photo didn't open. Please try again.");
+    }
+  };
+
+  // live preview of the clean-up whenever the crop or sliders change
+  useEffect(() => {
+    if (step !== 2 || !source) return;
+    const id = requestAnimationFrame(() => {
+      const quad = corners.map((p) => ({ x: p.x * source.width, y: p.y * source.height }));
+      straight.current = warpQuad(toPx(source), quad, OUT_W, OUT_H);
+      const cut = makeCutout(straight.current, FRAME_INSET, cleanup, vibrancy);
+      const c = document.createElement("canvas");
+      if (cut) {
+        c.width = cut.width; c.height = cut.height;
+        c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(cut.data), cut.width, cut.height), 0, 0);
+        cutout.current = c; setHasCut(true);
+      } else { cutout.current = null; setHasCut(false); }
+      const pv = previewRef.current;
+      if (pv) {
+        pv.width = 360; pv.height = 360;
+        const g = pv.getContext("2d")!; g.clearRect(0, 0, 360, 360);
+        if (cut) { const k = Math.min(330 / c.width, 330 / c.height); g.drawImage(c, (360 - c.width * k) / 2, (360 - c.height * k) / 2, c.width * k, c.height * k); }
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [step, source, corners, cleanup, vibrancy]);
+
+  const launch = async () => {
+    if (!cutout.current || !def || !nameCheck.ok) return;
+    setStatus("sending");
+    try {
+      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current) } });
+      setResult(r); setStatus("idle"); setStep(4);
+      setSource(null); straight.current = null;
+    } catch {
+      setStatus("error"); // keep the cutout so they can retry
+    }
+  };
+
+  return (
+    <PageShell title="Scanner">
+      <ol className="mb-6 flex flex-wrap gap-2" aria-label="Steps">
+        <BigStep n={1} label="Pick & Capture" active={step === 1} />
+        <BigStep n={2} label="Line Up & Clean Up" active={step === 2} />
+        <BigStep n={3} label="Name & Launch" active={step >= 3} />
+      </ol>
+
+      {step === 1 && (
+        <section className="rounded-[2rem] bg-card p-6 shadow-pop sm:p-8">
+          <h1 className="text-3xl font-bold sm:text-4xl">Which character did you color?</h1>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            {CHARACTERS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={characterId === c.id}
+                onClick={() => setCharacterId(c.id)}
+                className={`flex min-h-36 flex-col items-center justify-center gap-1 rounded-2xl border-4 p-2 transition-all ${characterId === c.id ? "scale-[1.03] border-secondary bg-secondary/10" : "border-border bg-muted hover:border-primary"}`}
+              >
+                <span className="size-20" dangerouslySetInnerHTML={{ __html: demoSvg(c, 0, 80) }} />
+                <span className="font-display text-base font-semibold">{c.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-secondary px-6 font-display text-2xl font-semibold text-secondary-foreground shadow-pop ${!characterId ? "pointer-events-none opacity-40" : ""}`}>
+              <Camera className="size-8" /> Take a Photo
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={!characterId} onChange={(e) => void onFile(e.target.files?.[0])} />
+            </label>
+            <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-primary bg-card px-6 font-display text-2xl font-semibold text-primary ${!characterId ? "pointer-events-none opacity-40" : ""}`}>
+              <ImageUp className="size-8" /> Upload a Photo
+              <input type="file" accept="image/*" className="sr-only" disabled={!characterId} onChange={(e) => void onFile(e.target.files?.[0])} />
+            </label>
+          </div>
+          {!characterId && <p className="mt-3 text-center text-muted-foreground">Tap your character first.</p>}
+          {loadError && <p role="alert" className="mt-3 text-center font-semibold text-destructive">{loadError}</p>}
+          <p className="mt-8 rounded-2xl bg-sky-wash p-4 text-center text-base text-foreground">
+            🔒 Your drawing and first name appear on the screen in the children's area today and are deleted tonight.
+          </p>
+        </section>
+      )}
+
+      {step === 2 && source && (
+        <section className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="rounded-[2rem] bg-card p-5 shadow-pop">
+            <h1 className="text-2xl font-bold sm:text-3xl">Drag the dots to the 4 black corners</h1>
+            <div className="mt-4"><CornerCropper source={source} corners={corners} onChange={setCorners} /></div>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button size="lg" variant="outline" className="min-h-14 text-lg" onClick={() => { setSource(rotate90(source)); setCorners(DEFAULT_CORNERS); }}>
+                <RotateCw /> Rotate 90°
+              </Button>
+              <Button size="lg" variant="ghost" className="min-h-14 text-lg" onClick={() => setCorners(DEFAULT_CORNERS)}>Reset dots</Button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-5 rounded-[2rem] bg-card p-5 shadow-pop">
+            <h2 className="text-2xl font-bold">Preview</h2>
+            <div className="mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-2xl" style={{ background: "linear-gradient(var(--world-sky-top), var(--world-sky))" }}>
+              <canvas ref={previewRef} className="h-full w-full" aria-label="Your cleaned-up character" />
+            </div>
+            <label className="grid gap-3">
+              <span className="font-display text-xl">Paper Cleanup</span>
+              <Slider value={[cleanup]} min={0} max={100} step={1} onValueChange={(v) => setCleanup(v[0] ?? 50)} aria-label="Paper Cleanup" />
+            </label>
+            <label className="grid gap-3">
+              <span className="font-display text-xl">Color Vibrancy</span>
+              <Slider value={[vibrancy]} min={0} max={100} step={1} onValueChange={(v) => setVibrancy(v[0] ?? 35)} aria-label="Color Vibrancy" />
+            </label>
+            {!hasCut && <p className="text-center font-semibold text-destructive">We can't see your drawing yet — try lowering Paper Cleanup or moving the dots.</p>}
+            <div className="mt-auto grid grid-cols-2 gap-3">
+              <Button size="lg" variant="outline" className="min-h-16 text-lg" onClick={() => { setSource(null); setStep(1); }}><ArrowLeft /> Back</Button>
+              <Button size="lg" className="min-h-16 text-lg" disabled={!hasCut} onClick={() => setStep(3)}>Looks good <ArrowRight /></Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
+        <section className="mx-auto max-w-xl rounded-[2rem] bg-card p-6 text-center shadow-pop sm:p-8">
+          <h1 className="text-3xl font-bold sm:text-4xl">What's your first name?</h1>
+          <p className="mt-1 text-muted-foreground">Optional — leave it blank if you like.</p>
+          <Input
+            value={name}
+            maxLength={NAME_MAX}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="First name"
+            aria-label="First name"
+            autoComplete="off"
+            className="mt-5 h-16 rounded-2xl text-center font-display text-3xl"
+          />
+          {!nameCheck.ok && <p role="alert" className="mt-2 font-semibold text-destructive">{nameCheck.reason}</p>}
+          {status === "error" && (
+            <p role="alert" className="mt-4 rounded-2xl bg-accent/40 p-3 font-semibold">
+              Hmm, we couldn't reach the big screen. Your character is safe here — tap Launch to try again!
+            </p>
+          )}
+          <Button
+            size="lg"
+            className="mt-6 min-h-20 w-full rounded-2xl bg-secondary font-display text-2xl text-secondary-foreground hover:bg-secondary/90"
+            disabled={!nameCheck.ok || status === "sending" || !hasCut}
+            onClick={() => void launch()}
+          >
+            {status === "sending" ? <RefreshCw className="animate-spin" /> : <Rocket className="size-7" />} Launch into the World!
+          </Button>
+          <Button variant="ghost" size="lg" className="mt-3 min-h-12" onClick={() => setStep(2)}><ArrowLeft /> Back</Button>
+        </section>
+      )}
+
+      {step === 4 && (
+        <section className="mx-auto max-w-xl rounded-[2rem] bg-card p-8 text-center shadow-pop">
+          <Confetti />
+          <div aria-hidden className="text-7xl">{result?.approved ? "🚀" : "🌟"}</div>
+          <h1 className="mt-3 text-4xl font-bold">{result?.approved ? "Your character is on its way!" : "A grown-up will add it soon!"}</h1>
+          <p className="mt-2 text-lg text-muted-foreground">Look for it on the big screen.</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <Button size="lg" className="min-h-14 text-lg" onClick={reset}>Scan another</Button>
+            <Button size="lg" variant="outline" className="min-h-14 text-lg" asChild><Link to="/world">Watch the world</Link></Button>
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">Starting over in {Math.max(0, countdown)}s</p>
+        </section>
+      )}
+    </PageShell>
+  );
+}

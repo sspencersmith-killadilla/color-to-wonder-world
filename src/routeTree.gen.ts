@@ -10,33 +10,102 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ScanRouteImport } from './routes/scan'
+import { Route as StaffRouteImport } from './routes/staff'
+import { Route as TemplatesRouteImport } from './routes/templates'
+import { Route as WorldRouteImport } from './routes/world'
+import { Route as ApiPublicNightlyCleanupRouteImport } from './routes/api/public/nightly-cleanup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScanRoute = ScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffRoute = StaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplatesRoute = TemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorldRoute = WorldRouteImport.update({
+  id: '/world',
+  path: '/world',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicNightlyCleanupRoute = ApiPublicNightlyCleanupRouteImport.update({
+  id: '/api/public/nightly-cleanup',
+  path: '/api/public/nightly-cleanup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/scan': typeof ScanRoute
+  '/staff': typeof StaffRoute
+  '/templates': typeof TemplatesRoute
+  '/world': typeof WorldRoute
+  '/api/public/nightly-cleanup': typeof ApiPublicNightlyCleanupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/scan': typeof ScanRoute
+  '/staff': typeof StaffRoute
+  '/templates': typeof TemplatesRoute
+  '/world': typeof WorldRoute
+  '/api/public/nightly-cleanup': typeof ApiPublicNightlyCleanupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/scan': typeof ScanRoute
+  '/staff': typeof StaffRoute
+  '/templates': typeof TemplatesRoute
+  '/world': typeof WorldRoute
+  '/api/public/nightly-cleanup': typeof ApiPublicNightlyCleanupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/scan'
+    | '/staff'
+    | '/templates'
+    | '/world'
+    | '/api/public/nightly-cleanup'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/scan'
+    | '/staff'
+    | '/templates'
+    | '/world'
+    | '/api/public/nightly-cleanup'
+  id:
+    | '__root__'
+    | '/'
+    | '/scan'
+    | '/staff'
+    | '/templates'
+    | '/world'
+    | '/api/public/nightly-cleanup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ScanRoute: typeof ScanRoute
+  StaffRoute: typeof StaffRoute
+  TemplatesRoute: typeof TemplatesRoute
+  WorldRoute: typeof WorldRoute
+  ApiPublicNightlyCleanupRoute: typeof ApiPublicNightlyCleanupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +117,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scan': {
+      id: '/scan'
+      path: '/scan'
+      fullPath: '/scan'
+      preLoaderRoute: typeof ScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/templates': {
+      id: '/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof TemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/world': {
+      id: '/world'
+      path: '/world'
+      fullPath: '/world'
+      preLoaderRoute: typeof WorldRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/nightly-cleanup': {
+      id: '/api/public/nightly-cleanup'
+      path: '/api/public/nightly-cleanup'
+      fullPath: '/api/public/nightly-cleanup'
+      preLoaderRoute: typeof ApiPublicNightlyCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ScanRoute: ScanRoute,
+  StaffRoute: StaffRoute,
+  TemplatesRoute: TemplatesRoute,
+  WorldRoute: WorldRoute,
+  ApiPublicNightlyCleanupRoute: ApiPublicNightlyCleanupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

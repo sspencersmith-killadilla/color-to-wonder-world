@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Characters live in `src/lib/characters/registry.ts` (+ line art in `art.ts`); add a character by adding an entry and art, reusing or adding a `MotionId` in `src/components/world/engine.ts`. Why: phases add characters/themes without restructuring.
+- All scan image processing is pure functions in `src/lib/image-processing.ts`, run in the browser. Why: no AI/paid services; testable.
+- Patrons never touch tables directly: `scans` and `world_settings` have RLS on with no anon/authenticated policies; all reads/writes go through server functions in `src/lib/world.functions.ts` using the admin client. Why: patrons may only submit.
+- Staff auth = `STAFF_PIN` secret checked server-side on every staff server function. Why: no accounts by design.
+- Live updates use a data-free public broadcast doorbell (`realtime.send` on topic `world`) from DB triggers; clients refetch. Why: no private data in the channel.
+- Nightly deletion runs from an hourly managed schedule hitting `/api/public/nightly-cleanup`, which deletes once per day after `cleanup_time` in `world_settings.timezone`. Why: storage files must be deleted via API, not SQL.

@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { checkName } from "@/lib/name-filter";
+import { cleanupDue } from "@/lib/local-time";
+import { removePaper, warpQuad, type Px } from "@/lib/image-processing";
+
+describe("first name rules", () => {
+  it("allows a blank name", () => expect(checkName("  ")).toEqual({ ok: true, name: null }));
+  it("accepts letters and capitalizes", () => expect(checkName("leo")).toEqual({ ok: true, name: "Leo" }));
+  it("rejects more than 16 characters", () => expect(checkName("abcdefghijklmnopq").ok).toBe(false));
+  it("rejects numbers and spaces", () => { expect(checkName("Leo1").ok).toBe(false); expect(checkName("Leo Bo").ok).toBe(false); });
+  it("blocks filtered words", () => expect(checkName("Poopy").ok).toBe(false));
+});
+
+describe("nightly cleanup timing", () => {
+  it("runs after closing time once per day", () => {
+    expect(cleanupDue("21:05", "2026-12-03", "21:00", "2026-12-02")).toBe(true);
+    expect(cleanupDue("21:05", "2026-12-03", "21:00", "2026-12-03")).toBe(false);
+    expect(cleanupDue("20:59", "2026-12-03", "21:00", null)).toBe(false);
+  });
+});
+
+function solid(w: number, h: number, rgb: [number, number, number]): Px {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < data.length; i += 4) { data[i] = rgb[0]; data[i + 1] = rgb[1]; data[i + 2] = rgb[2]; data[i + 3] = 255; }
+  return { data, width: w, height: h };
+}
+
+describe("paper removal", () => {
+  it("makes white paper transparent and keeps colored ink opaque", () => {
+    expect(removePaper(solid(2, 2, [250, 250, 248]), 50).data[3]).toBe(0);
+    expect(removePaper(solid(2, 2, [255, 80, 40]), 50).data[3]).toBe(255);
+    expect(removePaper(solid(2, 2, [20, 20, 20]), 50).data[3]).toBe(255);
+  });
+  it("warps an axis-aligned quad to the same pixels", () => {
+    const src = solid(10, 10, [10, 200, 30]);
+    const out = warpQuad(src, [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }], 5, 5);
+    expect([out.data[0], out.data[1], out.data[2]]).toEqual([10, 200, 30]);
+  });
+});

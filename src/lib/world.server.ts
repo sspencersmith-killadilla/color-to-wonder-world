@@ -1,0 +1,82 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cleanupDue, localParts } from "./local-time";
+
+const BUCKET = "cutouts";
+
+export async function verifyPin(pin: string): Promise<boolean> {
+  const expected = process.env["STAFF_PIN"];
+  if (!expected) return false;
+  const { createHash, timingSafeEqual } = await import("node:crypto");
+  const d = (v: string) => createHash("sha256").update(v, "utf8").digest();
+  const ok = timingSafeEqual(d(pin), d(expected));
+  if (!ok) await new Promise((r) => setTimeout(r, 600));
+  return ok;
+}
+
+export async function requireStaff(pin: string) {
+  if (!(await verifyPin(pin))) throw new Error("Wrong PIN");
+}
+
+export async function getSettings() {
+  const { data, error } = await supabaseAdmin.from("world_settings").select("*").eq("id", 1).single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function signUrls(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {};
+  const { data, error } = await supabaseAdmin.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 18);
+  if (error) throw new Error(error.message);
+  const out: Record<string, string> = {};
+  for (const d of data) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  return out;
+}
+
+export async function insertScan(characterId: string, firstName: string | null, png: Uint8Array) {
+  const settings = await getSettings();
+  const path = `${crypto.randomUUID()}.png`;
+  const up = await supabaseAdmin.storage.from(BUCKET).upload(path, png, { contentType: "image/png" });
+  if (up.error) throw new Error(up.error.message);
+  const approved = !settings.approval_mode;
+  const { error } = await supabaseAdmin.from("scans").insert({
+    character_id: characterId,
+    first_name: firstName,
+    image_path: path,
+    status: approved ? "approved" : "pending",
+    approved_at: approved ? new Date().toISOString() : null,
+  });
+  if (error) {
+    await supabaseAdmin.storage.from(BUCKET).remove([path]);
+    throw new Error(error.message);
+  }
+  const { date } = localParts(settings.timezone);
+  const count = settings.scans_today_date === date ? settings.scans_today + 1 : 1;
+  await supabaseAdmin.from("world_settings").update({ scans_today: count, scans_today_date: date }).eq("id", 1);
+  return { approved };
+}
+
+export async function deleteScans(ids: string[] | "all") {
+  const q = supabaseAdmin.from("scans").select("id,image_path");
+  const { data, error } = ids === "all" ? await q : await q.in("id", ids);
+  if (error) throw new Error(error.message);
+  const paths = data.map((r) => r.image_path);
+  for (let i = 0; i < paths.length; i += 100) {
+    await supabaseAdmin.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+  }
+  const delIds = data.map((r) => r.id);
+  for (let i = 0; i < delIds.length; i += 200) {
+    const r = await supabaseAdmin.from("scans").delete().in("id", delIds.slice(i, i + 200));
+    if (r.error) throw new Error(r.error.message);
+  }
+  return delIds.length;
+}
+
+/** Nightly privacy cleanup; safe to call often. */
+export async function runCleanupIfDue() {
+  const s = await getSettings();
+  const { date, hm } = localParts(s.timezone);
+  if (!cleanupDue(hm, date, s.cleanup_time, s.last_cleanup_date)) return { ran: false };
+  const removed = await deleteScans("all");
+  await supabaseAdmin.from("world_settings").update({ last_cleanup_date: date }).eq("id", 1);
+  return { ran: true, removed };
+}
