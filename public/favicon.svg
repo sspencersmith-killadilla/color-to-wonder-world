@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="StoryWorld Live">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a74b4"/>
+      <stop offset="1" stop-color="#0a3f6e"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <!-- sparkle -->
+  <path d="M11,7 Q11,13 17,13 Q11,13 11,19 Q11,13 5,13 Q11,13 11,7 Z" fill="#FFCC33"/>
+  <circle cx="53" cy="11" r="1.7" fill="#FFCC33"/>
+  <!-- castle body -->
+  <g fill="#FFF6E8">
+    <rect x="22" y="34" width="20" height="18"/>
+    <rect x="13" y="27" width="11" height="25"/>
+    <rect x="40" y="27" width="11" height="25"/>
+    <rect x="26" y="17" width="12" height="35"/>
+  </g>
+  <!-- roofs -->
+  <g fill="#E8556D">
+    <path d="M11.5,27.5 L25.5,27.5 L18.5,18 Z"/>
+    <path d="M38.5,27.5 L52.5,27.5 L45.5,18 Z"/>
+    <path d="M24,17.5 L40,17.5 L32,6 Z"/>
+  </g>
+  <!-- flag -->
+  <path d="M32,6 L32,1.6" stroke="#FFF6E8" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M32,2 L41,4.6 L32,7.2 Z" fill="#FFCC33"/>
+  <!-- gate + window -->
+  <path d="M27,52 L27,45 A5,5 0 0 1 37,45 L37,52 Z" fill="#0a3f6e"/>
+  <circle cx="32" cy="24" r="2.6" fill="#0a3f6e"/>
+</svg>
