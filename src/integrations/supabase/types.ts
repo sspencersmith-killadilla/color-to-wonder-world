@@ -48,6 +48,34 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_worlds: {
+        Row: {
+          active: boolean
+          base_theme: string
+          created_at: string
+          id: string
+          image_data: string
+          label: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          base_theme?: string
+          created_at?: string
+          id: string
+          image_data: string
+          label: string
+        }
+        Update: {
+          active?: boolean
+          base_theme?: string
+          created_at?: string
+          id?: string
+          image_data?: string
+          label?: string
+        }
+        Relationships: []
+      }
       scans: {
         Row: {
           approved_at: string | null
@@ -85,6 +113,7 @@ export type Database = {
       world_settings: {
         Row: {
           approval_mode: boolean
+          character_worlds: NonNullable<Json>
           cleanup_time: string
           id: number
           last_cleanup_date: string | null
@@ -98,6 +127,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approval_mode?: boolean
+          character_worlds?: NonNullable<Json>
           cleanup_time?: string
           id?: number
           last_cleanup_date?: string | null
@@ -110,6 +140,7 @@ export type Database = {
         }
         Update: {
           approval_mode?: boolean
+          character_worlds?: NonNullable<Json>
           cleanup_time?: string
           id?: number
           last_cleanup_date?: string | null
