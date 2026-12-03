@@ -746,7 +746,10 @@ export class WorldEngine {
     ctx.font = `700 ${fs}px Fredoka, Nunito, system-ui, sans-serif`;
     const tw = ctx.measureText(plate).width; const pw = tw + fs * 1.4, ph = fs * 1.7;
     const x = Math.min(this.W - pw / 2 - 8, Math.max(pw / 2 + 8, a.x));
-    const y = Math.max(ph, a.y - a.h * 0.62 - ph / 2 - Math.sin(this.t * 2) * 4);
+    // Sit just under the character; flip above only when it would fall off the bottom.
+    const bob = Math.sin(this.t * 2) * 4;
+    const below = a.y + a.h * 0.58 + ph / 2 + bob;
+    const y = below + ph / 2 + 8 <= H ? below : Math.max(ph, a.y - a.h * 0.62 - ph / 2 - bob);
     ctx.globalAlpha = fade;
     ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.strokeStyle = "#ff7a59"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
