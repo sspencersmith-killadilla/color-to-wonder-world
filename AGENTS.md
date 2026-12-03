@@ -36,3 +36,6 @@ use the editor.
 - Staff auth = `STAFF_PIN` secret checked server-side on every staff server function. Why: no accounts by design.
 - Live updates use a data-free public broadcast doorbell (`realtime.send` on topic `world`) from DB triggers; clients refetch. Why: no private data in the channel.
 - Nightly deletion runs from an hourly managed schedule hitting `/api/public/nightly-cleanup`, which deletes once per day after `cleanup_time` in `world_settings.timezone`. Why: storage files must be deleted via API, not SQL.
+- Staff-added characters live in `custom_characters` (art as a base64 data URL validated by `ART_DATA_URL`, placed only via SVG `<image href>`); UI gets the merged list from `useCatalog()`, never `CHARACTERS` directly. Why: no code deploy needed, and uploaded SVG can't run script.
+- World themes are entries in `src/lib/themes.ts` that restyle the same four zones; the engine paints from the theme palette. Why: every character fits every theme.
+- Self-hosting: `Dockerfile`/`docker-compose.yml` build with `NITRO_PRESET=node-server`; docs in `SELF_HOSTING.md`. Keep env needs listed in `self-host/.env.example` in sync. Why: any library can run its own copy.

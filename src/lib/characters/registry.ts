@@ -1,4 +1,4 @@
-import { characterSvg } from "./art";
+import { characterSvg, renderArt } from "./art";
 
 // World zones, top to bottom. A future world theme can relabel or restyle them.
 export type ZoneId = "space" | "sky" | "kingdom" | "ocean";
@@ -15,6 +15,10 @@ export interface CharacterDef {
   zone: ZoneId;
   motion: MotionId;
   artKey: string;
+  /** Staff-uploaded line art as a base64 data URL (custom characters only). */
+  artUrl?: string;
+  /** True for characters staff added from the dashboard. */
+  custom?: boolean;
   /** Size on the TV as a fraction of screen height. */
   size: number;
   emoji: string;
@@ -45,7 +49,44 @@ export function getCharacter(id: string): CharacterDef | undefined {
   return CHARACTERS.find((c) => c.id === id);
 }
 
+export const ZONE_IDS: ZoneId[] = ["space", "sky", "kingdom", "ocean"];
+export const MOTION_IDS: MotionId[] = ["swim", "rocket", "planet", "bird", "knight", "princess", "dragon"];
+
+/** Plain-language motion names for the staff dashboard. */
+export const MOTION_LABELS: Record<MotionId, string> = {
+  swim: "Swims", rocket: "Zooms", planet: "Floats slowly", bird: "Flies & glides",
+  knight: "Marches", princess: "Twirls & walks", dragon: "Soars & swoops",
+};
+export const ZONE_LABELS: Record<ZoneId, string> = { space: "Space", sky: "Sky", kingdom: "Grounds", ocean: "Ocean" };
+
+/** Only base64 PNG/JPEG/SVG data URLs: safe to place inside an SVG <image href>. */
+export const ART_DATA_URL = /^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/]+=*$/;
+
+export interface CustomCharacterRow { id: string; label: string; zone: string; motion: string; size: number; artData: string }
+
+export function customToDef(r: CustomCharacterRow): CharacterDef | null {
+  const zone = ZONE_IDS.find((z) => z === r.zone);
+  const motion = MOTION_IDS.find((m) => m === r.motion);
+  if (!zone || !motion || !ART_DATA_URL.test(r.artData)) return null;
+  return {
+    id: r.id, label: r.label, short: r.label.split(" ").slice(-1)[0] ?? r.label, zone, motion, artKey: "",
+    artUrl: r.artData, custom: true, size: Math.min(0.2, Math.max(0.06, r.size)), emoji: "✨", palettes: [],
+  };
+}
+
+/** Built-ins plus active staff characters. */
+export function mergeCatalog(custom: CustomCharacterRow[]): CharacterDef[] {
+  return [...CHARACTERS, ...custom.map(customToDef).filter((d): d is CharacterDef => d !== null)];
+}
+
+/** Line art (uncolored) as SVG body in the 400x400 art box. */
+export function artBody(def: CharacterDef, colors?: readonly string[]): string {
+  if (def.artUrl) return `<image href="${def.artUrl}" x="0" y="0" width="400" height="400" preserveAspectRatio="xMidYMid meet"/>`;
+  return renderArt(def.artKey, colors);
+}
+
 export function demoSvg(def: CharacterDef, variant = 0, size = 400): string {
+  if (def.artUrl) return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 400 400">${artBody(def)}</svg>`;
   const palette = def.palettes[variant % def.palettes.length] ?? def.palettes[0];
   return characterSvg(def.artKey, palette, size);
 }

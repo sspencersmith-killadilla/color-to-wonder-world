@@ -80,3 +80,16 @@ export async function runCleanupIfDue() {
   await supabaseAdmin.from("world_settings").update({ last_cleanup_date: date }).eq("id", 1);
   return { ran: true, removed };
 }
+
+export async function listCustomCharacters() {
+  const { data, error } = await supabaseAdmin.from("custom_characters")
+    .select("id,label,zone,motion,size,art_data").eq("active", true).order("created_at", { ascending: true }).limit(60);
+  if (error) throw new Error(error.message);
+  return data.map((r) => ({ id: r.id, label: r.label, zone: r.zone, motion: r.motion, size: r.size, artData: r.art_data }));
+}
+
+export async function customCharacterExists(id: string) {
+  const { data, error } = await supabaseAdmin.from("custom_characters").select("id").eq("id", id).eq("active", true).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data !== null;
+}

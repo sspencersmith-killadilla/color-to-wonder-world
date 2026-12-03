@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Download, Printer, Tv } from "lucide-react";
 import { PageShell } from "@/components/site/PageShell";
 import { Button } from "@/components/ui/button";
-import { CHARACTERS, demoSvg, type CharacterDef } from "@/lib/characters/registry";
+import { demoSvg, ZONE_LABELS, type CharacterDef } from "@/lib/characters/registry";
+import { useCatalog } from "@/hooks/use-catalog";
 import { sheetSvg } from "@/lib/characters/sheet";
 import { canvasToBase64Png, downloadCanvas, svgToCanvas } from "@/lib/svg-raster";
 import { submitScan } from "@/lib/world.functions";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/templates")({
 
 function Templates() {
   const [printing, setPrinting] = useState<string | null>(null);
+  const { characters } = useCatalog();
   const submit = useServerFn(submitScan);
   const test = useMutation({
     mutationFn: async (def: CharacterDef) => {
@@ -53,7 +55,7 @@ function Templates() {
         Print on letter or A4 paper. Keep the four black corners visible when you scan.
       </p>
       <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-        {CHARACTERS.map((def) => (
+        {characters.map((def) => (
           <article key={def.id} className="flex flex-col gap-4 rounded-[1.75rem] bg-card p-4 shadow-pop print:shadow-none">
             <div
               className={`aspect-[8.5/11] overflow-hidden rounded-xl border border-border bg-card ${printing === def.id ? "print-target" : ""}`}
@@ -61,7 +63,7 @@ function Templates() {
             />
             <div className="flex items-center justify-between gap-2 print:hidden">
               <h2 className="text-2xl font-semibold">{def.emoji} {def.label}</h2>
-              <span className="rounded-full bg-muted px-3 py-1 text-sm capitalize text-muted-foreground">{def.zone}</span>
+              <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">{ZONE_LABELS[def.zone]}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 print:hidden">
               <Button size="lg" className="min-h-12" onClick={() => print(def.id)}><Printer /> Print Sheet</Button>

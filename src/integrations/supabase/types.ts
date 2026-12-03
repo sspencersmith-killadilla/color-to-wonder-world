@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      custom_characters: {
+        Row: {
+          active: boolean
+          art_data: string
+          created_at: string
+          id: string
+          label: string
+          motion: string
+          size: number
+          zone: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          art_data: string
+          created_at?: string
+          id: string
+          label: string
+          motion: string
+          size?: number
+          zone: string
+        }
+        Update: {
+          active?: boolean
+          art_data?: string
+          created_at?: string
+          id?: string
+          label?: string
+          motion?: string
+          size?: number
+          zone?: string
+        }
+        Relationships: []
+      }
       scans: {
         Row: {
           approved_at: string | null
@@ -58,6 +92,7 @@ export type Database = {
           scans_today: number
           scans_today_date: string | null
           sound_on: boolean
+          theme: string
           timezone: string
         }
         ComputedFields: never
@@ -70,6 +105,7 @@ export type Database = {
           scans_today?: number
           scans_today_date?: string | null
           sound_on?: boolean
+          theme?: string
           timezone?: string
         }
         Update: {
@@ -81,6 +117,7 @@ export type Database = {
           scans_today?: number
           scans_today_date?: string | null
           sound_on?: boolean
+          theme?: string
           timezone?: string
         }
         Relationships: []

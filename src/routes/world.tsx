@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { WorldEngine } from "@/components/world/engine";
 import { unlockAudio } from "@/components/world/sound";
 import { CHARACTERS, SAMPLE_CAST, demoSvg } from "@/lib/characters/registry";
+import { useCatalog } from "@/hooks/use-catalog";
 import { svgToCanvas } from "@/lib/svg-raster";
 import { getWorld } from "@/lib/world.functions";
 
@@ -38,6 +39,7 @@ function WorldPage() {
   const [qr, setQr] = useState<string | null>(null);
   const [corner, setCorner] = useState(0);
   const queryClient = useQueryClient();
+  const catalog = useCatalog();
   const fetchWorld = useServerFn(getWorld);
   const world = useQuery({
     queryKey: WORLD_KEY, queryFn: () => fetchWorld(), refetchInterval: 60_000, retry: true,
@@ -57,16 +59,20 @@ function WorldPage() {
       for (const [i, s] of SAMPLE_CAST.entries()) {
         const def = CHARACTERS.find((c) => c.id === s.characterId); if (!def) continue;
         const img = await svgToCanvas(demoSvg(def, s.variant, 360), 360, 360);
-        if (!cancelled) engine.add({ id: `sample-${i}`, characterId: def.id, name: s.name, img, isSample: true, arrive: false });
+        if (!cancelled) engine.add({ id: `sample-${i}`, def, name: s.name, img, isSample: true, arrive: false });
       }
     })();
     return () => { cancelled = true; window.removeEventListener("resize", onResize); engine.stop(); engineRef.current = null; };
   }, []);
 
+  // theme
+  const theme = world.data?.theme;
+  useEffect(() => { if (theme) engineRef.current?.setTheme(theme); }, [theme]);
+
   // sync engine with approved characters
   useEffect(() => {
     const engine = engineRef.current; const data = world.data;
-    if (!engine || !data) return;
+    if (!engine || !data || catalog.query.isPending) return;
     engine.soundOn = data.soundOn;
     const ids = new Set(data.characters.map((c) => c.id));
     for (const id of engine.patronIds()) if (!ids.has(id)) { engine.remove(id); known.current.delete(id); }
@@ -78,22 +84,27 @@ function WorldPage() {
         if (known.current.get(c.id) !== c.name) { engine.setName(c.id, c.name); known.current.set(c.id, c.name); }
         continue;
       }
+      const def = catalog.characters.find((d) => d.id === c.characterId);
+      if (!def) continue;
       known.current.set(c.id, c.name);
       const img = new Image();
       img.onload = () => {
-        if (known.current.has(c.id)) engineRef.current?.add({ id: c.id, characterId: c.characterId, name: c.name, img, isSample: false, arrive });
+        if (known.current.has(c.id)) engineRef.current?.add({ id: c.id, def, name: c.name, img, isSample: false, arrive });
         else img.src = "";
       };
       img.onerror = () => known.current.delete(c.id);
       img.src = c.url;
     }
-  }, [world.data]);
+  }, [world.data, catalog.characters, catalog.query.isPending]);
 
   // realtime doorbell: any change → refetch; reconnects catch up automatically
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let subscribedOnce = false;
-    const refetch = () => { clearTimeout(timer); timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: WORLD_KEY }), 400); };
+    const refetch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: WORLD_KEY }); void queryClient.invalidateQueries({ queryKey: ["catalog"] }); }, 400);
+    };
     const channel = supabase.channel("world")
       .on("broadcast", { event: "changed" }, refetch)
       .subscribe((status) => {

@@ -8,7 +8,8 @@ import { CornerCropper } from "@/components/scan/CornerCropper";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { CHARACTERS, demoSvg, getCharacter } from "@/lib/characters/registry";
+import { demoSvg } from "@/lib/characters/registry";
+import { useCatalog } from "@/hooks/use-catalog";
 import { FRAME, FRAME_INSET } from "@/lib/characters/sheet";
 import { makeCutout, warpQuad, type Pt, type Px } from "@/lib/image-processing";
 import { checkName, NAME_MAX } from "@/lib/name-filter";
@@ -92,7 +93,8 @@ function ScanPage() {
   const cutout = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const submit = useServerFn(submitScan);
-  const def = characterId ? getCharacter(characterId) : undefined;
+  const { characters } = useCatalog();
+  const def = characterId ? characters.find((c) => c.id === characterId) : undefined;
   const nameCheck = checkName(name);
 
   const reset = useCallback(() => {
@@ -169,7 +171,7 @@ function ScanPage() {
         <section className="rounded-[2rem] bg-card p-6 shadow-pop sm:p-8">
           <h1 className="text-3xl font-bold sm:text-4xl">Which character did you color?</h1>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {CHARACTERS.map((c) => (
+            {characters.map((c) => (
               <button
                 key={c.id}
                 type="button"

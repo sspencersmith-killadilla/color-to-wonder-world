@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { CHARACTER_IDS } from "./characters/registry";
+import { ART_DATA_URL, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
+import { THEME_IDS } from "./themes";
 import { checkName } from "./name-filter";
 import {
-  deleteScans, getSettings, insertScan, requireStaff, signUrls, verifyPin,
+  customCharacterExists, deleteScans, getSettings, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin,
 } from "./world.server";
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
@@ -13,12 +14,13 @@ const MAX_PNG_BYTES = 3 * 1024 * 1024;
 export const submitScan = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z.object({
-      characterId: z.string().refine((v) => CHARACTER_IDS.includes(v)),
+      characterId: z.string().min(1).max(64),
       firstName: z.string().max(16),
       pngBase64: z.string().min(100).max(Math.ceil((MAX_PNG_BYTES * 4) / 3) + 8),
     }).parse(d),
   )
   .handler(async ({ data }) => {
+    if (!CHARACTER_IDS.includes(data.characterId) && !(await customCharacterExists(data.characterId))) throw new Error("Unknown character");
     const nameCheck = checkName(data.firstName);
     if (!nameCheck.ok) throw new Error(nameCheck.reason);
     const bytes = Uint8Array.from(atob(data.pngBase64), (c) => c.charCodeAt(0));
@@ -37,6 +39,7 @@ export const getWorld = createServerFn({ method: "GET" }).handler(async () => {
   const urls = await signUrls(data.map((r) => r.image_path));
   return {
     soundOn: settings.sound_on,
+    theme: settings.theme,
     reloadTime: settings.reload_time,
     characters: data.reverse().map((r) => ({
       id: r.id,
@@ -69,7 +72,7 @@ export const getStaffData = createServerFn({ method: "POST" })
     return {
       settings: {
         approvalMode: settings.approval_mode, soundOn: settings.sound_on, reloadTime: settings.reload_time,
-        cleanupTime: settings.cleanup_time, timezone: settings.timezone,
+        cleanupTime: settings.cleanup_time, timezone: settings.timezone, theme: settings.theme,
       },
       scansToday: settings.scans_today_date === today ? settings.scans_today : 0,
       scans: rows.map((r) => ({
@@ -108,17 +111,56 @@ export const updateSettings = createServerFn({ method: "POST" })
       reloadTime: hm.optional(),
       cleanupTime: hm.optional(),
       timezone: z.string().min(1).max(64).optional(),
+      theme: z.string().refine((v) => THEME_IDS.includes(v)).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     await requireStaff(data.pin);
-    const patch: { approval_mode?: boolean; sound_on?: boolean; reload_time?: string; cleanup_time?: string; timezone?: string } = {};
+    const patch: { approval_mode?: boolean; sound_on?: boolean; reload_time?: string; cleanup_time?: string; timezone?: string; theme?: string } = {};
     if (data.approvalMode !== undefined) patch.approval_mode = data.approvalMode;
     if (data.soundOn !== undefined) patch.sound_on = data.soundOn;
     if (data.reloadTime) patch.reload_time = data.reloadTime;
     if (data.cleanupTime) patch.cleanup_time = data.cleanupTime;
     if (data.timezone) patch.timezone = data.timezone;
+    if (data.theme) patch.theme = data.theme;
     const { error } = await (await admin()).from("world_settings").update(patch).eq("id", 1);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// Public: the character catalog (built-ins live in code; staff-added ones come from here) + theme.
+export const getCatalog = createServerFn({ method: "GET" }).handler(async () => {
+  const [custom, settings] = await Promise.all([listCustomCharacters(), getSettings()]);
+  return { custom, theme: settings.theme };
+});
+
+const MAX_ART_CHARS = 700_000;
+export const addCustomCharacter = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    pinSchema.extend({
+      label: z.string().trim().min(2).max(28).regex(/^[A-Za-z][A-Za-z ']*$/),
+      zone: z.enum(ZONE_IDS as [string, ...string[]]),
+      motion: z.enum(MOTION_IDS as [string, ...string[]]),
+      size: z.number().min(0.06).max(0.2),
+      artData: z.string().max(MAX_ART_CHARS).regex(ART_DATA_URL),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireStaff(data.pin);
+    const slug = data.label.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "character";
+    const id = `c-${slug}-${crypto.randomUUID().slice(0, 6)}`;
+    const { error } = await (await admin()).from("custom_characters").insert({
+      id, label: data.label, zone: data.zone, motion: data.motion, size: data.size, art_data: data.artData,
+    });
+    if (error) throw new Error(error.message);
+    return { id };
+  });
+
+export const removeCustomCharacter = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(/^c-[a-z0-9-]+$/) }).parse(d))
+  .handler(async ({ data }) => {
+    await requireStaff(data.pin);
+    const { error } = await (await admin()).from("custom_characters").update({ active: false }).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

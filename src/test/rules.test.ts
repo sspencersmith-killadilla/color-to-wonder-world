@@ -37,3 +37,24 @@ describe("paper removal", () => {
     expect([out.data[0], out.data[1], out.data[2]]).toEqual([10, 200, 30]);
   });
 });
+
+import { customToDef, mergeCatalog, CHARACTERS } from "@/lib/characters/registry";
+import { getTheme } from "@/lib/themes";
+
+describe("staff-added characters", () => {
+  const row = { id: "c-turtle-abc123", label: "Friendly Turtle", zone: "ocean", motion: "swim", size: 0.12, artData: "data:image/png;base64,iVBORw0KGgo=" };
+  it("accepts base64 PNG line art", () => expect(customToDef(row)?.zone).toBe("ocean"));
+  it("rejects art that isn't a base64 image (no injected markup)", () => {
+    expect(customToDef({ ...row, artData: 'data:image/svg+xml;utf8,<svg onload="x">' })).toBeNull();
+    expect(customToDef({ ...row, artData: 'data:image/png;base64,AAA" onload="x' })).toBeNull();
+  });
+  it("rejects unknown zones", () => expect(customToDef({ ...row, zone: "lava" })).toBeNull());
+  it("keeps built-ins first and adds valid customs", () => {
+    const all = mergeCatalog([row, { ...row, id: "c-bad", zone: "lava" }]);
+    expect(all.length).toBe(CHARACTERS.length + 1);
+  });
+});
+
+describe("world themes", () => {
+  it("falls back to Storybook Classic for an unknown theme", () => expect(getTheme("nope").id).toBe("storybook"));
+});

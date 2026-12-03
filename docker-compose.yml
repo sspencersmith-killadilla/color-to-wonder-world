@@ -1,0 +1,29 @@
+# StoryWorld Live — one-box library setup.
+# 1. Copy self-host/.env.example to .env and fill it in.
+# 2. docker compose up -d --build
+# 3. Open http://<this-computer>:8080 on the tablet and the TV.
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${SUPABASE_URL}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+    env_file: .env
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  # Hourly privacy cleanup: deletes every scan once a day after the closing time set on /staff.
+  cleanup:
+    image: curlimages/curl:8.10.1
+    env_file: .env
+    depends_on: [app]
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          curl -fsS -X POST -H "Authorization: Bearer $$LOVABLE_CRON_SECRET" http://app:8080/api/public/nightly-cleanup || true
+          sleep 3600
+        done

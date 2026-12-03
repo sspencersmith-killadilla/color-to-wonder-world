@@ -1,6 +1,7 @@
 // StoryWorld Live canvas engine: procedural parallax panorama + animated characters.
 // Pure browser code; created inside useEffect only.
-import { getCharacter, type CharacterDef } from "@/lib/characters/registry";
+import type { CharacterDef } from "@/lib/characters/registry";
+import { getTheme, type ThemeDef } from "@/lib/themes";
 import { chime } from "./sound";
 
 type Img = HTMLImageElement | HTMLCanvasElement;
@@ -58,87 +59,295 @@ export class WorldEngine {
     this.buildScene();
   }
 
+  // ---------- theme ----------
+  private theme: ThemeDef = getTheme(null);
+  private kelp: { x: number; h: number; w: number; color: string; ph: number }[] = [];
+  private flies: { x: number; y: number; ph: number; sp: number }[] = [];
+
+  setTheme(id: string) {
+    const next = getTheme(id);
+    if (next.id === this.theme.id) return;
+    this.theme = next;
+    this.buildScene();
+  }
+
+  // ---------- painted backdrop (rebuilt on resize / theme change) ----------
   private buildScene() {
-    const { W, H } = this; const Z = this.Z;
-    this.stars = Array.from({ length: Math.round(W / 9) }, () => ({ x: rand(-40, W + 40), y: rand(0, Z.skyTop), r: rand(0.6, 2.2), tw: rand(0, 6.28) }));
+    const { W, H } = this; const Z = this.Z; const T = this.theme; const C = T.c;
+    this.stars = Array.from({ length: Math.round(W / 7) }, () => ({ x: rand(-40, W + 40), y: rand(0, T.id === "outer-space" ? Z.horizon * 0.9 : Z.skyTop), r: rand(0.5, 2.2), tw: rand(0, 6.28) }));
     this.clouds = Array.from({ length: 9 }, (_, i) => ({ x: rand(0, W), y: rand(Z.skyTop - H * 0.02, Z.skyBot), s: rand(0.6, 1.3) * H * 0.05, speed: rand(6, 16), layer: i % 2 }));
+    this.kelp = Array.from({ length: Math.round(W / 60) }, () => ({ x: rand(0, W), h: rand(H * 0.05, H * 0.11), w: rand(4, 9), color: pick(C.kelp), ph: rand(0, 6.28) }));
+    this.flies = T.sparkles ? Array.from({ length: 28 }, () => ({ x: rand(0, W), y: rand(Z.skyBot, Z.oceanTop), ph: rand(0, 6.28), sp: rand(0.3, 0.9) })) : [];
     const cx = W * 0.5;
-    this.towers = [
+    this.towers = T.landmark === "castle" ? [
       { x: cx - H * 0.2, y: Z.horizon, h: H * 0.2 }, { x: cx + H * 0.2, y: Z.horizon, h: H * 0.2 },
       { x: cx - H * 0.08, y: Z.horizon, h: H * 0.27 }, { x: cx + H * 0.08, y: Z.horizon, h: H * 0.27 },
-    ];
+    ] : [];
     const pad = 60;
     const c = document.createElement("canvas");
     c.width = Math.round((W + pad * 2) * this.dpr); c.height = Math.round(H * this.dpr);
     const g = c.getContext("2d")!;
     g.scale(this.dpr, this.dpr); g.translate(pad, 0);
-    const css = getComputedStyle(document.documentElement);
-    const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f;
-    // sky: space → day sky
+    const L = -pad, R = W + pad;
+    // seeded randomness so the painting stays put between rebuilds of the same size
+    let seed = 7;
+    const srand = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); };
+
+    // sky: deep space → daylight
     const sky = g.createLinearGradient(0, 0, 0, Z.horizon);
-    sky.addColorStop(0, v("--world-space", "#140f3a")); sky.addColorStop(0.3, v("--world-space-2", "#3b2f86"));
-    sky.addColorStop(0.42, v("--world-sky-top", "#6fb7ff")); sky.addColorStop(1, v("--world-sky", "#c9f0ff"));
-    g.fillStyle = sky; g.fillRect(-pad, 0, W + pad * 2, Z.horizon + 2);
+    sky.addColorStop(0, C.space); sky.addColorStop(0.28, C.space2);
+    sky.addColorStop(0.45, C.skyTop); sky.addColorStop(1, C.sky);
+    g.fillStyle = sky; g.fillRect(L, 0, R - L, Z.horizon + 2);
+    // nebulae
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 5; i++) {
+      const nx = srand(0, W), ny = srand(Z.spaceTop, Z.spaceBot), nr = srand(H * 0.08, H * 0.18);
+      const ng = g.createRadialGradient(nx, ny, 0, nx, ny, nr);
+      ng.addColorStop(0, hexA(C.nebula[i % C.nebula.length]!, 0.28)); ng.addColorStop(1, hexA(C.nebula[i % C.nebula.length]!, 0));
+      g.fillStyle = ng; g.beginPath(); g.ellipse(nx, ny, nr * 1.6, nr, srand(-0.5, 0.5), 0, 6.28); g.fill();
+    }
+    g.restore();
+    // moon with craters
+    const mx = W * 0.12, my = Z.spaceTop + H * 0.06, mr = H * 0.04;
+    const mg = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr);
+    mg.addColorStop(0, "#fffbe8"); mg.addColorStop(1, "#d9d2b8");
+    g.fillStyle = "rgba(255,250,220,0.18)"; g.beginPath(); g.arc(mx, my, mr * 1.8, 0, 6.28); g.fill();
+    g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, 6.28); g.fill();
+    g.fillStyle = "rgba(160,150,120,0.35)";
+    for (const [dx, dy, r] of [[-0.3, -0.2, 0.22], [0.35, 0.1, 0.16], [-0.05, 0.4, 0.12]] as const) { g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 6.28); g.fill(); }
     // sun glow
-    const sun = g.createRadialGradient(W * 0.85, Z.skyTop + H * 0.04, 0, W * 0.85, Z.skyTop + H * 0.04, H * 0.12);
-    sun.addColorStop(0, "rgba(255,240,170,0.9)"); sun.addColorStop(1, "rgba(255,240,170,0)");
-    g.fillStyle = sun; g.fillRect(-pad, 0, W + pad * 2, Z.horizon);
-    // far hills
-    g.fillStyle = v("--world-hill-far", "#8fd19e");
-    g.beginPath(); g.moveTo(-pad, Z.horizon);
-    for (let x = -pad; x <= W + pad; x += 40) g.lineTo(x, Z.horizon - H * 0.035 - Math.sin(x / 140) * H * 0.02);
-    g.lineTo(W + pad, Z.horizon + 4); g.lineTo(-pad, Z.horizon + 4); g.fill();
-    this.drawCastle(g, cx, Z.horizon);
+    const sx = W * 0.85, sy = Z.skyTop + H * 0.05;
+    const sun = g.createRadialGradient(sx, sy, 0, sx, sy, H * 0.16);
+    sun.addColorStop(0, `rgba(${C.sun},0.95)`); sun.addColorStop(0.25, `rgba(${C.sun},0.55)`); sun.addColorStop(1, `rgba(${C.sun},0)`);
+    g.fillStyle = sun; g.fillRect(L, 0, R - L, Z.horizon);
+    // distant mountains (two layers, hazier further back)
+    for (const [k, alpha, hgt] of [[0, 0.55, 0.16], [1, 0.85, 0.11]] as const) {
+      const base = Z.horizon - H * 0.03;
+      const peaks: [number, number][] = [];
+      for (let x = L; x <= R + 80; x += srand(70, 140)) peaks.push([x, base - srand(0.4, 1) * H * hgt]);
+      g.globalAlpha = alpha; g.fillStyle = k ? mix(C.mountain, C.hillFar, 0.25) : C.mountain;
+      g.beginPath(); g.moveTo(L, base + 4);
+      for (let i = 0; i < peaks.length; i++) {
+        const [px, py] = peaks[i]!; const nx = peaks[i + 1]?.[0] ?? R;
+        g.lineTo(px, py); g.lineTo((px + nx) / 2, base - srand(0.05, 0.25) * H * hgt);
+      }
+      g.lineTo(R, base + 4); g.closePath(); g.fill();
+      if (!k) { // snow caps
+        g.fillStyle = C.snow; g.globalAlpha = 0.75;
+        for (const [px, py] of peaks) if (base - py > H * hgt * 0.7) {
+          const s = (base - py) * 0.22;
+          g.beginPath(); g.moveTo(px, py); g.lineTo(px + s * 0.8, py + s); g.lineTo(px + s * 0.2, py + s * 0.8); g.lineTo(px - s * 0.3, py + s * 1.05); g.lineTo(px - s * 0.8, py + s); g.closePath(); g.fill();
+        }
+      }
+      g.globalAlpha = 1;
+    }
+    // rolling far hills with little round trees
+    g.fillStyle = C.hillFar;
+    g.beginPath(); g.moveTo(L, Z.horizon + 4);
+    for (let x = L; x <= R; x += 20) g.lineTo(x, Z.horizon - H * 0.035 - Math.sin(x / 140) * H * 0.02 - Math.sin(x / 57) * H * 0.006);
+    g.lineTo(R, Z.horizon + 4); g.closePath(); g.fill();
+    for (let i = 0; i < W / 26; i++) {
+      const tx = srand(L, R); if (Math.abs(tx - cx) < H * 0.3) continue;
+      const ty = Z.horizon - H * 0.03 - Math.sin(tx / 140) * H * 0.02, tr = srand(H * 0.008, H * 0.016);
+      g.fillStyle = mix(C.tree, "#000000", 0.25); g.fillRect(tx - tr * 0.15, ty - tr * 0.2, tr * 0.3, tr * 1.2);
+      g.fillStyle = C.tree; g.beginPath(); g.arc(tx, ty - tr * 0.8, tr, 0, 6.28); g.fill();
+      g.fillStyle = "rgba(255,255,255,0.18)"; g.beginPath(); g.arc(tx - tr * 0.35, ty - tr * 1.1, tr * 0.4, 0, 6.28); g.fill();
+    }
+    // landmark
+    if (T.landmark === "castle") this.drawCastle(g, cx, Z.horizon);
+    else if (T.landmark === "lighthouse") this.drawLighthouse(g, cx, Z.horizon);
+    else if (T.landmark === "moonbase") this.drawMoonbase(g, cx, Z.horizon);
+    else this.drawTown(g, cx, Z.horizon);
     // grounds
     const grass = g.createLinearGradient(0, Z.horizon, 0, Z.oceanTop);
-    grass.addColorStop(0, v("--world-grass", "#6cc66a")); grass.addColorStop(1, v("--world-grass-2", "#3fa35a"));
-    g.fillStyle = grass; g.beginPath(); g.moveTo(-pad, Z.horizon);
-    for (let x = -pad; x <= W + pad; x += 30) g.lineTo(x, Z.horizon - Math.sin(x / 210 + 1) * H * 0.012);
-    g.lineTo(W + pad, Z.oceanTop + 10); g.lineTo(-pad, Z.oceanTop + 10); g.fill();
-    // moat + drawbridge
-    g.fillStyle = "#4aa8d8"; g.fillRect(cx - H * 0.26, Z.horizon + H * 0.008, H * 0.52, H * 0.018);
-    g.fillStyle = "#9a6b3f"; g.fillRect(cx - H * 0.035, Z.horizon - H * 0.002, H * 0.07, H * 0.035);
-    g.strokeStyle = "#6e4a2a"; g.lineWidth = 2;
-    for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(cx - H * 0.035, Z.horizon + i * H * 0.007); g.lineTo(cx + H * 0.035, Z.horizon + i * H * 0.007); g.stroke(); }
-    // path
-    g.fillStyle = "rgba(240,215,160,0.65)";
-    g.beginPath(); g.ellipse(cx, Z.groundBot - H * 0.01, W * 0.48, H * 0.022, 0, 0, Math.PI * 2); g.fill();
-    // flowers
-    for (let i = 0; i < W / 22; i++) {
-      g.fillStyle = pick(["#ffd23f", "#ff7eb6", "#ffffff", "#ff8a3d"]);
-      g.beginPath(); g.arc(rand(-pad, W + pad), rand(Z.horizon + H * 0.03, Z.oceanTop - 6), rand(1.5, 3.5), 0, 6.28); g.fill();
+    grass.addColorStop(0, C.grass); grass.addColorStop(1, C.grass2);
+    g.fillStyle = grass; g.beginPath(); g.moveTo(L, Z.horizon);
+    for (let x = L; x <= R; x += 24) g.lineTo(x, Z.horizon - Math.sin(x / 210 + 1) * H * 0.012);
+    g.lineTo(R, Z.oceanTop + 10); g.lineTo(L, Z.oceanTop + 10); g.fill();
+    g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 2; g.beginPath();
+    for (let x = L; x <= R; x += 24) g.lineTo(x, Z.horizon + 1 - Math.sin(x / 210 + 1) * H * 0.012);
+    g.stroke();
+    if (T.id === "outer-space") { // craters
+      for (let i = 0; i < W / 90; i++) {
+        const kx = srand(L, R), ky = srand(Z.horizon + H * 0.02, Z.oceanTop - H * 0.01), kr = srand(H * 0.008, H * 0.02);
+        g.fillStyle = "rgba(0,0,0,0.12)"; g.beginPath(); g.ellipse(kx, ky, kr * 2, kr * 0.6, 0, 0, 6.28); g.fill();
+        g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.ellipse(kx, ky + 1, kr * 2, kr * 0.6, 0, 0.2, 2.9); g.stroke();
+      }
     }
+    if (T.landmark === "castle") {
+      g.fillStyle = C.sea; g.fillRect(cx - H * 0.26, Z.horizon + H * 0.008, H * 0.52, H * 0.018);
+      g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(cx - H * 0.26, Z.horizon + H * 0.008, H * 0.52, H * 0.004);
+      g.fillStyle = "#9a6b3f"; g.fillRect(cx - H * 0.035, Z.horizon - H * 0.002, H * 0.07, H * 0.035);
+      g.strokeStyle = "#6e4a2a"; g.lineWidth = 2;
+      for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(cx - H * 0.035, Z.horizon + i * H * 0.007); g.lineTo(cx + H * 0.035, Z.horizon + i * H * 0.007); g.stroke(); }
+    }
+    // winding path
+    g.fillStyle = C.path;
+    g.beginPath(); g.ellipse(cx, Z.groundBot - H * 0.01, W * 0.48, H * 0.022, 0, 0, Math.PI * 2); g.fill();
+    // grass tufts + flowers
+    for (let i = 0; i < W / 14; i++) {
+      const fx = srand(L, R), fy = srand(Z.horizon + H * 0.02, Z.oceanTop - 6);
+      if (T.id !== "outer-space" && i % 2) {
+        g.strokeStyle = mix(C.grass2, "#000000", 0.15); g.lineWidth = 1.5; g.beginPath();
+        g.moveTo(fx - 3, fy); g.lineTo(fx - 4, fy - 6); g.moveTo(fx, fy); g.lineTo(fx, fy - 8); g.moveTo(fx + 3, fy); g.lineTo(fx + 5, fy - 6); g.stroke();
+      } else {
+        const fr = srand(1.6, 3.6);
+        g.fillStyle = pick(C.flowers);
+        for (let p = 0; p < 5; p++) { g.beginPath(); g.arc(fx + Math.cos(p * 1.256) * fr, fy + Math.sin(p * 1.256) * fr, fr * 0.75, 0, 6.28); g.fill(); }
+        g.fillStyle = "#ffe066"; g.beginPath(); g.arc(fx, fy, fr * 0.55, 0, 6.28); g.fill();
+      }
+    }
+    // shoreline
+    g.fillStyle = mix(C.sand, "#ffffff", 0.2);
+    g.beginPath(); g.moveTo(L, Z.oceanTop + 2);
+    for (let x = L; x <= R; x += 20) g.lineTo(x, Z.oceanTop - H * 0.008 - Math.sin(x / 70) * H * 0.004);
+    g.lineTo(R, Z.oceanTop + 4); g.closePath(); g.fill();
     // ocean
     const sea = g.createLinearGradient(0, Z.oceanTop, 0, H);
-    sea.addColorStop(0, v("--world-sea", "#2cc3d6")); sea.addColorStop(1, v("--world-sea-deep", "#0b4f8a"));
-    g.fillStyle = sea; g.fillRect(-pad, Z.oceanTop, W + pad * 2, H - Z.oceanTop);
-    g.fillStyle = "#e9d39a"; g.beginPath(); g.moveTo(-pad, H);
-    for (let x = -pad; x <= W + pad; x += 30) g.lineTo(x, H - H * 0.03 - Math.sin(x / 90) * H * 0.008);
-    g.lineTo(W + pad, H); g.fill();
-    for (let i = 0; i < W / 70; i++) {
-      const x = rand(0, W), hh = rand(H * 0.04, H * 0.09);
-      g.strokeStyle = pick(["#2e9e5b", "#3cb371", "#1f7a4d"]); g.lineWidth = rand(4, 8); g.lineCap = "round";
-      g.beginPath(); g.moveTo(x, H - H * 0.02); g.quadraticCurveTo(x + rand(-20, 20), H - hh / 2, x + rand(-10, 10), H - hh); g.stroke();
+    sea.addColorStop(0, C.sea); sea.addColorStop(1, C.seaDeep);
+    g.fillStyle = sea; g.fillRect(L, Z.oceanTop, R - L, H - Z.oceanTop);
+    // distant reef silhouettes
+    g.fillStyle = hexA(C.seaDeep, 0.35);
+    g.beginPath(); g.moveTo(L, H);
+    for (let x = L; x <= R; x += 30) g.lineTo(x, H - H * 0.07 - Math.abs(Math.sin(x / 110)) * H * 0.04);
+    g.lineTo(R, H); g.fill();
+    // sandy floor with ripples
+    g.fillStyle = C.sand; g.beginPath(); g.moveTo(L, H);
+    for (let x = L; x <= R; x += 24) g.lineTo(x, H - H * 0.03 - Math.sin(x / 90) * H * 0.008);
+    g.lineTo(R, H); g.fill();
+    g.strokeStyle = "rgba(0,0,0,0.08)"; g.lineWidth = 2;
+    for (let i = 0; i < W / 40; i++) { const rx = srand(L, R), ry = srand(H - H * 0.022, H - 4); g.beginPath(); g.arc(rx, ry + 8, 10, 3.6, 5.8); g.stroke(); }
+    // coral, rocks and shells
+    for (let i = 0; i < W / 80; i++) this.drawCoral(g, srand(L, R), H - H * 0.02, srand(H * 0.03, H * 0.06), pick(C.coral), srand);
+    for (let i = 0; i < W / 120; i++) {
+      const rx = srand(L, R), rr = srand(H * 0.01, H * 0.02);
+      g.fillStyle = mix(C.seaDeep, "#888888", 0.4); g.beginPath(); g.ellipse(rx, H - H * 0.02, rr * 1.4, rr, 0, Math.PI, 0); g.fill();
+      g.fillStyle = pick(["#ffd6a5", "#ffadad", "#fdffb6"]); g.beginPath(); g.arc(rx + rr * 2, H - H * 0.016, rr * 0.35, Math.PI, 0); g.fill();
     }
+    // soft vignette for a framed, storybook look
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(10,10,40,0.28)");
+    g.fillStyle = vg; g.fillRect(L, 0, R - L, H);
     this.bg = c;
   }
 
+  private drawCoral(g: CanvasRenderingContext2D, x: number, y: number, h: number, color: string, r: (a: number, b: number) => number) {
+    g.strokeStyle = color; g.lineCap = "round";
+    const branch = (bx: number, by: number, len: number, ang: number, w: number, depth: number) => {
+      const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
+      g.lineWidth = w; g.beginPath(); g.moveTo(bx, by); g.lineTo(ex, ey); g.stroke();
+      if (depth > 0) { branch(ex, ey, len * 0.7, ang - r(0.3, 0.6), w * 0.7, depth - 1); branch(ex, ey, len * 0.7, ang + r(0.3, 0.6), w * 0.7, depth - 1); }
+      else { g.fillStyle = mix(color, "#ffffff", 0.35); g.beginPath(); g.arc(ex, ey, w * 0.8, 0, 6.28); g.fill(); }
+    };
+    branch(x, y, h * 0.45, -Math.PI / 2 + r(-0.2, 0.2), Math.max(3, h * 0.14), 2);
+  }
+
   private drawCastle(g: CanvasRenderingContext2D, cx: number, base: number) {
-    const H = this.H;
-    const stone = "#e9dcc7", shade = "#cdbb9f", roof = "#e8556d";
-    g.lineWidth = 3; g.strokeStyle = "#8a7457";
-    // wall
+    const H = this.H; const C = this.theme.c;
+    const stone = C.stone, shade = C.stoneShade, roof = C.roof;
+    g.lineWidth = 3; g.strokeStyle = C.trim; g.lineJoin = "round";
+    // back wall with brick texture
     g.fillStyle = stone; g.fillRect(cx - H * 0.2, base - H * 0.1, H * 0.4, H * 0.1); g.strokeRect(cx - H * 0.2, base - H * 0.1, H * 0.4, H * 0.1);
+    g.strokeStyle = hexA(C.trim, 0.25); g.lineWidth = 1;
+    for (let row = 1; row < 5; row++) {
+      const yy = base - H * 0.1 + row * H * 0.02; g.beginPath(); g.moveTo(cx - H * 0.2, yy); g.lineTo(cx + H * 0.2, yy); g.stroke();
+      for (let x = cx - H * 0.2 + (row % 2) * H * 0.015; x < cx + H * 0.2; x += H * 0.03) { g.beginPath(); g.moveTo(x, yy - H * 0.02); g.lineTo(x, yy); g.stroke(); }
+    }
+    g.strokeStyle = C.trim; g.lineWidth = 3;
+    g.fillStyle = stone;
     for (let x = cx - H * 0.2; x < cx + H * 0.2; x += H * 0.025) { g.fillRect(x, base - H * 0.115, H * 0.014, H * 0.016); g.strokeRect(x, base - H * 0.115, H * 0.014, H * 0.016); }
     for (const t of this.towers) {
       const tw = t.h > H * 0.22 ? H * 0.06 : H * 0.05;
-      g.fillStyle = stone; g.fillRect(t.x - tw / 2, t.y - t.h, tw, t.h); g.strokeRect(t.x - tw / 2, t.y - t.h, tw, t.h);
-      g.fillStyle = shade; g.fillRect(t.x + tw / 6, t.y - t.h, tw / 3, t.h);
-      g.fillStyle = roof; g.beginPath(); g.moveTo(t.x - tw * 0.65, t.y - t.h); g.lineTo(t.x, t.y - t.h - tw * 1.3); g.lineTo(t.x + tw * 0.65, t.y - t.h); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = "#3b4a6b"; g.beginPath(); g.arc(t.x, t.y - t.h * 0.6, tw * 0.17, Math.PI, 0); g.lineTo(t.x + tw * 0.17, t.y - t.h * 0.5); g.lineTo(t.x - tw * 0.17, t.y - t.h * 0.5); g.fill();
+      const tg = g.createLinearGradient(t.x - tw / 2, 0, t.x + tw / 2, 0);
+      tg.addColorStop(0, stone); tg.addColorStop(0.6, stone); tg.addColorStop(1, shade);
+      g.fillStyle = tg; g.fillRect(t.x - tw / 2, t.y - t.h, tw, t.h); g.strokeRect(t.x - tw / 2, t.y - t.h, tw, t.h);
+      // roof with shading
+      const rg = g.createLinearGradient(t.x - tw * 0.65, 0, t.x + tw * 0.65, 0);
+      rg.addColorStop(0, mix(roof, "#ffffff", 0.2)); rg.addColorStop(1, mix(roof, "#000000", 0.2));
+      g.fillStyle = rg; g.beginPath(); g.moveTo(t.x - tw * 0.7, t.y - t.h); g.lineTo(t.x, t.y - t.h - tw * 1.4); g.lineTo(t.x + tw * 0.7, t.y - t.h); g.closePath(); g.fill(); g.stroke();
+      // glowing windows
+      for (const wy of [0.62, 0.35]) {
+        g.fillStyle = "#3b4a6b"; g.beginPath(); g.arc(t.x, t.y - t.h * wy, tw * 0.17, Math.PI, 0); g.lineTo(t.x + tw * 0.17, t.y - t.h * wy + tw * 0.25); g.lineTo(t.x - tw * 0.17, t.y - t.h * wy + tw * 0.25); g.closePath(); g.fill();
+        g.fillStyle = "rgba(255,214,120,0.85)"; g.fillRect(t.x - tw * 0.1, t.y - t.h * wy, tw * 0.2, tw * 0.2);
+      }
     }
     // gate
-    g.fillStyle = "#5a3d24"; g.beginPath(); g.moveTo(cx - H * 0.035, base); g.lineTo(cx - H * 0.035, base - H * 0.05); g.arc(cx, base - H * 0.05, H * 0.035, Math.PI, 0); g.lineTo(cx + H * 0.035, base); g.fill();
+    g.fillStyle = "#5a3d24"; g.beginPath(); g.moveTo(cx - H * 0.035, base); g.lineTo(cx - H * 0.035, base - H * 0.05); g.arc(cx, base - H * 0.05, H * 0.035, Math.PI, 0); g.lineTo(cx + H * 0.035, base); g.fill(); g.stroke();
+    g.strokeStyle = "rgba(0,0,0,0.3)"; g.lineWidth = 2;
+    for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(cx + i * H * 0.012, base); g.lineTo(cx + i * H * 0.012, base - H * 0.07); g.stroke(); }
+  }
+
+  private drawLighthouse(g: CanvasRenderingContext2D, cx: number, base: number) {
+    const H = this.H; const C = this.theme.c;
+    const x = cx + H * 0.18, h = H * 0.3, bw = H * 0.07, tw = H * 0.045;
+    // rocky outcrop
+    g.fillStyle = mix(C.hillFar, "#7a6a55", 0.5);
+    g.beginPath(); g.ellipse(x, base, H * 0.12, H * 0.03, 0, Math.PI, 0); g.fill();
+    // striped tower
+    g.save(); g.beginPath(); g.moveTo(x - bw / 2, base); g.lineTo(x - tw / 2, base - h); g.lineTo(x + tw / 2, base - h); g.lineTo(x + bw / 2, base); g.closePath(); g.clip();
+    for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? C.roof : C.stone; g.fillRect(x - bw, base - (h * (i + 1)) / 6, bw * 2, h / 6 + 1); }
+    g.fillStyle = "rgba(0,0,0,0.12)"; g.fillRect(x + bw * 0.1, base - h, bw, h);
+    g.restore();
+    g.strokeStyle = C.trim; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x - bw / 2, base); g.lineTo(x - tw / 2, base - h); g.lineTo(x + tw / 2, base - h); g.lineTo(x + bw / 2, base); g.stroke();
+    // lamp room
+    g.fillStyle = "#fff3b0"; g.fillRect(x - tw * 0.45, base - h - tw * 0.8, tw * 0.9, tw * 0.8); g.strokeRect(x - tw * 0.45, base - h - tw * 0.8, tw * 0.9, tw * 0.8);
+    g.fillStyle = C.roof; g.beginPath(); g.moveTo(x - tw * 0.7, base - h - tw * 0.8); g.lineTo(x, base - h - tw * 1.6); g.lineTo(x + tw * 0.7, base - h - tw * 0.8); g.closePath(); g.fill(); g.stroke();
+    const lg = g.createRadialGradient(x, base - h - tw * 0.4, 0, x, base - h - tw * 0.4, H * 0.08);
+    lg.addColorStop(0, "rgba(255,240,160,0.7)"); lg.addColorStop(1, "rgba(255,240,160,0)");
+    g.fillStyle = lg; g.beginPath(); g.arc(x, base - h - tw * 0.4, H * 0.08, 0, 6.28); g.fill();
+    // beach huts
+    for (let i = 0; i < 3; i++) {
+      const hx = cx - H * 0.22 + i * H * 0.08, hh = H * 0.05;
+      g.fillStyle = [C.coral[0] ?? C.roof, "#4dd2ff", C.flag][i]!; g.fillRect(hx, base - hh, H * 0.05, hh); g.strokeRect(hx, base - hh, H * 0.05, hh);
+      g.fillStyle = C.stone; g.beginPath(); g.moveTo(hx - H * 0.006, base - hh); g.lineTo(hx + H * 0.025, base - hh - H * 0.025); g.lineTo(hx + H * 0.056, base - hh); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#5a3d24"; g.fillRect(hx + H * 0.017, base - hh * 0.55, H * 0.016, hh * 0.55);
+    }
+  }
+
+  private drawMoonbase(g: CanvasRenderingContext2D, cx: number, base: number) {
+    const H = this.H; const C = this.theme.c;
+    g.strokeStyle = C.trim; g.lineWidth = 3;
+    const dome = (x: number, r: number) => {
+      const dg = g.createRadialGradient(x - r * 0.4, base - r * 0.6, r * 0.1, x, base, r);
+      dg.addColorStop(0, "#ffffff"); dg.addColorStop(1, C.stoneShade);
+      g.fillStyle = dg; g.beginPath(); g.arc(x, base, r, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = hexA(C.roof, 0.85);
+      for (let i = -1; i <= 1; i++) { g.beginPath(); g.arc(x + i * r * 0.4, base - r * 0.45, r * 0.11, 0, 6.28); g.fill(); }
+    };
+    // connecting tube
+    g.fillStyle = C.stone; g.fillRect(cx - H * 0.2, base - H * 0.025, H * 0.4, H * 0.025); g.strokeRect(cx - H * 0.2, base - H * 0.025, H * 0.4, H * 0.025);
+    dome(cx - H * 0.2, H * 0.06); dome(cx, H * 0.1); dome(cx + H * 0.2, H * 0.07);
+    // antenna + dish
+    g.beginPath(); g.moveTo(cx, base - H * 0.1); g.lineTo(cx, base - H * 0.17); g.stroke();
+    g.fillStyle = C.flag; g.beginPath(); g.arc(cx, base - H * 0.17, H * 0.008, 0, 6.28); g.fill();
+    g.fillStyle = C.stone; g.beginPath(); g.ellipse(cx + H * 0.27, base - H * 0.08, H * 0.03, H * 0.012, -0.6, 0, 6.28); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(cx + H * 0.27, base - H * 0.08); g.lineTo(cx + H * 0.27, base); g.stroke();
+  }
+
+  private drawTown(g: CanvasRenderingContext2D, cx: number, base: number) {
+    const H = this.H; const C = this.theme.c;
+    const walls = ["#ffd6a5", "#caffbf", "#9bf6ff", "#ffc6ff", "#fdffb6", "#ffadad"];
+    const roofs = [C.roof, "#4d7cff", "#2e9e5b", "#ff9f1c", "#8e5cff"];
+    g.strokeStyle = C.trim; g.lineWidth = 3; g.lineJoin = "round";
+    let x = cx - H * 0.34; let i = 0;
+    while (x < cx + H * 0.34) {
+      const w = H * (0.06 + ((i * 37) % 5) * 0.008), h = H * (0.06 + ((i * 53) % 4) * 0.018);
+      if (i === 3) { // clock tower
+        const tw = H * 0.05, th = H * 0.2;
+        g.fillStyle = C.stone; g.fillRect(x, base - th, tw, th); g.strokeRect(x, base - th, tw, th);
+        g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x + tw / 2, base - th + tw * 0.6, tw * 0.3, 0, 6.28); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(x + tw / 2, base - th + tw * 0.6); g.lineTo(x + tw / 2, base - th + tw * 0.4); g.moveTo(x + tw / 2, base - th + tw * 0.6); g.lineTo(x + tw * 0.65, base - th + tw * 0.6); g.stroke();
+        g.fillStyle = C.roof; g.beginPath(); g.moveTo(x - 4, base - th); g.lineTo(x + tw / 2, base - th - tw); g.lineTo(x + tw + 4, base - th); g.closePath(); g.fill(); g.stroke();
+        x += tw + H * 0.01; i++; continue;
+      }
+      g.fillStyle = walls[i % walls.length]!; g.fillRect(x, base - h, w, h); g.strokeRect(x, base - h, w, h);
+      g.fillStyle = roofs[i % roofs.length]!; g.beginPath(); g.moveTo(x - 5, base - h); g.lineTo(x + w / 2, base - h - w * 0.55); g.lineTo(x + w + 5, base - h); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#5a3d24"; g.fillRect(x + w * 0.38, base - h * 0.4, w * 0.24, h * 0.4);
+      g.fillStyle = "rgba(255,230,150,0.9)";
+      for (let wy = base - h + h * 0.15; wy < base - h * 0.5; wy += h * 0.3) { g.fillRect(x + w * 0.12, wy, w * 0.2, w * 0.2); g.fillRect(x + w * 0.68, wy, w * 0.2, w * 0.2); }
+      x += w + H * 0.012; i++;
+    }
   }
 
   // ---------- actors ----------
@@ -153,9 +362,9 @@ export class WorldEngine {
   has(id: string) { return this.actors.some((a) => a.id === id && !a.leaving); }
   patronIds() { return this.actors.filter((a) => !a.isSample && !a.leaving).map((a) => a.id); }
 
-  add(opts: { id: string; characterId: string; name: string | null; img: Img; isSample: boolean; arrive: boolean }) {
-    const def = getCharacter(opts.characterId);
-    if (!def || this.has(opts.id)) return;
+  add(opts: { id: string; def: CharacterDef; name: string | null; img: Img; isSample: boolean; arrive: boolean }) {
+    const def = opts.def;
+    if (this.has(opts.id)) return;
     const Z = this.Z; const { W } = this;
     const a: Actor = {
       id: opts.id, def, img: opts.img, name: opts.name, isSample: opts.isSample, born: performance.now(),
@@ -399,7 +608,8 @@ export class WorldEngine {
     ctx.globalAlpha = 1;
     // clouds (two parallax layers)
     for (const c of this.clouds) {
-      ctx.fillStyle = c.layer ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.7)";
+      const C = this.theme.c;
+      ctx.fillStyle = `rgba(${C.cloud},${C.cloudAlpha * (c.layer ? 1 : 0.72)})`;
       const x = c.x + camX * (c.layer ? 0.7 : 0.45);
       ctx.beginPath();
       ctx.arc(x, c.y, c.s, 0, 6.28); ctx.arc(x + c.s * 1.1, c.y - c.s * 0.35, c.s * 0.95, 0, 6.28);
@@ -409,7 +619,7 @@ export class WorldEngine {
     for (const tw of this.towers) {
       const fx = tw.x + camX * 0.3, fy = tw.y - tw.h - H * 0.075;
       ctx.strokeStyle = "#6b5640"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, fy + H * 0.012); ctx.lineTo(fx, fy - H * 0.02); ctx.stroke();
-      ctx.fillStyle = "#ffcc33"; ctx.beginPath(); ctx.moveTo(fx, fy - H * 0.02);
+      ctx.fillStyle = this.theme.c.flag; ctx.beginPath(); ctx.moveTo(fx, fy - H * 0.02);
       const L = H * 0.03;
       for (let i = 0; i <= 6; i++) ctx.lineTo(fx + (L * i) / 6, fy - H * 0.02 + Math.sin(t * 6 - i * 0.9 + tw.x) * 2 + (i * H * 0.006) / 6);
       for (let i = 6; i >= 0; i--) ctx.lineTo(fx + (L * i) / 6, fy - H * 0.004 + Math.sin(t * 6 - i * 0.9 + tw.x) * 2 - (i * H * 0.006) / 6);
@@ -424,6 +634,21 @@ export class WorldEngine {
       ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(bx - 25, Z.oceanTop); ctx.lineTo(bx + 25, Z.oceanTop); ctx.lineTo(bx + 120, H); ctx.lineTo(bx + 20, H); ctx.fill();
     }
     ctx.restore();
+    // swaying kelp
+    ctx.lineCap = "round";
+    for (const k of this.kelp) {
+      const sway = Math.sin(t * 0.9 + k.ph) * k.h * 0.18;
+      ctx.strokeStyle = k.color; ctx.lineWidth = k.w; ctx.beginPath();
+      ctx.moveTo(k.x, H - H * 0.02); ctx.quadraticCurveTo(k.x + sway * 0.4, H - k.h * 0.55, k.x + sway, H - k.h); ctx.stroke();
+    }
+    // fireflies / magic sparkles
+    for (const f of this.flies) {
+      const fx = f.x + Math.sin(t * f.sp + f.ph) * 30, fy = f.y + Math.cos(t * f.sp * 1.3 + f.ph) * 14;
+      const a = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.2 + f.ph * 3));
+      const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, 9);
+      fg.addColorStop(0, `rgba(255,250,200,${a})`); fg.addColorStop(1, "rgba(255,250,200,0)");
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fx, fy, 9, 0, 6.28); ctx.fill();
+    }
     // wave line
     ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 3; ctx.beginPath();
     for (let x = -20; x <= W + 20; x += 16) ctx.lineTo(x, Z.oceanTop + Math.sin(x / 40 + t * 1.5) * 3);
@@ -528,4 +753,15 @@ export class WorldEngine {
     ctx.fillStyle = "#24324a"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(plate, x, y + 1);
     ctx.globalAlpha = 1; ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
   }
+}
+
+function hexToRgb(h: string): [number, number, number] {
+  const m = h.replace("#", "");
+  const v = parseInt(m.length === 3 ? m.split("").map((ch) => ch + ch).join("") : m.slice(0, 6), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function hexA(h: string, a: number) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; }
+function mix(a: string, b: string, t: number) {
+  const p = hexToRgb(a), q = hexToRgb(b);
+  return `rgb(${p.map((v, i) => Math.round(v + ((q[i] ?? 0) - v) * t)).join(",")})`;
 }

@@ -13,7 +13,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { getCharacter } from "@/lib/characters/registry";
+import { useCatalog } from "@/hooks/use-catalog";
+import { ContentStudio } from "@/components/staff/ContentStudio";
 import { getStaffData, staffAction, staffLogin, updateSettings } from "@/lib/world.functions";
 
 export const Route = createFileRoute("/staff")({
@@ -74,6 +75,8 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   const fetchData = useServerFn(getStaffData);
   const act = useServerFn(staffAction);
   const save = useServerFn(updateSettings);
+  const { characters } = useCatalog();
+  const labelFor = (id: string) => characters.find((c) => c.id === id)?.label ?? "Character";
   const q = useQuery({ queryKey: key, queryFn: () => fetchData({ data: { pin } }), refetchInterval: 30_000, retry: false });
 
   useEffect(() => {
@@ -90,7 +93,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
     onError: () => toast.error("That didn't work. Please try again."),
   });
   const settings = useMutation({
-    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; reloadTime?: string; cleanupTime?: string; timezone?: string }) =>
+    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; reloadTime?: string; cleanupTime?: string; timezone?: string; theme?: string }) =>
       save({ data: { pin, ...v } }),
     onSuccess: () => { toast.success("Saved"); void qc.invalidateQueries({ queryKey: ["staff"] }); },
     onError: () => toast.error("Couldn't save. Please try again."),
@@ -132,6 +135,8 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         </div>
       </section>
 
+      <ContentStudio pin={pin} theme={d.settings.theme} onTheme={(theme) => settings.mutate({ theme })} />
+
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">Approval queue</h2>
         {pending.length === 0 ? <p className="mt-3 text-muted-foreground">Nothing waiting right now.</p> : (
@@ -139,7 +144,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
             {pending.map((s) => (
               <li key={s.id} className="rounded-2xl border border-border p-3">
                 <Thumb url={s.url} size="lg" />
-                <p className="mt-2 font-display text-xl">{s.firstName ?? "No name"} · {getCharacter(s.characterId)?.label}</p>
+                <p className="mt-2 font-display text-xl">{s.firstName ?? "No name"} · {labelFor(s.characterId)}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button size="lg" className="min-h-14 bg-success text-success-foreground hover:bg-success/90" onClick={() => action.mutate({ action: "approve", id: s.id })}><Check /> Approve</Button>
                   <Button size="lg" variant="destructive" className="min-h-14" onClick={() => action.mutate({ action: "reject", id: s.id })}><X /> Reject</Button>
@@ -180,7 +185,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
                 <Thumb url={s.url} size="sm" />
                 <div className="min-w-0 sm:flex-1">
                   <p className="truncate font-display text-lg">{s.firstName ?? "No name"} {s.nameHidden && <span className="text-sm text-muted-foreground">(name hidden)</span>}</p>
-                  <p className="text-sm text-muted-foreground">{getCharacter(s.characterId)?.label} · {new Date(s.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
+                  <p className="text-sm text-muted-foreground">{labelFor(s.characterId)} · {new Date(s.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
                 </div>
                 <div className="col-span-2 flex gap-2">
                   {s.firstName && (
