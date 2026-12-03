@@ -39,3 +39,6 @@ use the editor.
 - Staff-added characters live in `custom_characters` (art as a base64 data URL validated by `ART_DATA_URL`, placed only via SVG `<image href>`); UI gets the merged list from `useCatalog()`, never `CHARACTERS` directly. Why: no code deploy needed, and uploaded SVG can't run script.
 - World themes are entries in `src/lib/themes.ts` that restyle the same four zones; the engine paints from the theme palette. Why: every character fits every theme.
 - Self-hosting: `Dockerfile`/`docker-compose.yml` build with `NITRO_PRESET=node-server`; docs in `SELF_HOSTING.md`. Keep env needs listed in `self-host/.env.example` in sync. Why: any library can run its own copy.
+- Staff-uploaded worlds live in `custom_worlds` (JPEG/PNG data URL, `base_theme` supplies palette/effects); `world_settings.theme` holds a built-in or `w-…` id; images load separately via `getWorldImage`. Why: keep the catalog small.
+- Per-world characters: `world_settings.character_worlds` map (missing/empty = all worlds), checked with `allowedInWorld` on TV, scanner and sheets (`useCatalog().available`). Why: one rule everywhere.
+- Keepsake links are `/keepsake/<scan id>`; they expire because the scan row is deleted at nightly cleanup. Why: no separate expiry state.

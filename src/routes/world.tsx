@@ -10,7 +10,8 @@ import { unlockAudio } from "@/components/world/sound";
 import { CHARACTERS, SAMPLE_CAST, demoSvg } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { svgToCanvas } from "@/lib/svg-raster";
-import { getWorld } from "@/lib/world.functions";
+import { getWorld, getWorldImage } from "@/lib/world.functions";
+import { allowedInWorld } from "@/lib/world-rules";
 
 export const Route = createFileRoute("/world")({
   head: () => ({
@@ -54,32 +55,61 @@ function WorldPage() {
     engine.start();
     const onResize = () => engine.resize();
     window.addEventListener("resize", onResize);
+    return () => { window.removeEventListener("resize", onResize); engine.stop(); engineRef.current = null; };
+  }, []);
+
+  // theme: built-in, or a staff-uploaded picture that borrows a built-in's effects
+  const theme = world.data?.theme;
+  const custom = catalog.worlds.find((w) => w.id === theme);
+  const fetchImage = useServerFn(getWorldImage);
+  useEffect(() => {
+    const engine = engineRef.current; if (!engine || !theme) return;
+    if (!theme.startsWith("w-")) { engine.setBackdrop(null); engine.setTheme(theme); return; }
+    if (!custom) return;
+    engine.setTheme(custom.baseTheme);
     let cancelled = false;
+    void fetchImage({ data: { id: custom.id } }).then(({ image }) => {
+      if (cancelled || !image) return;
+      const img = new Image();
+      img.onload = () => { if (!cancelled) engineRef.current?.setBackdrop(img); };
+      img.src = image;
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [theme, custom?.id, custom?.baseTheme, fetchImage]);
+
+  // which characters belong in this world
+  const cw = catalog.characterWorlds;
+  const allowed = (id: string) => !theme || allowedInWorld(cw, id, theme);
+  const allowedKey = theme ? CHARACTERS.filter((c) => allowed(c.id)).map((c) => c.id).join(",") + "|" + JSON.stringify(cw) : "";
+
+  // sample cast (only characters allowed in this world)
+  useEffect(() => {
+    const engine = engineRef.current; if (!engine || !world.data || catalog.query.isPending) return;
+    let cancelled = false;
+    SAMPLE_CAST.forEach((_, i) => engine.remove(`sample-${i}`));
     void (async () => {
       for (const [i, s] of SAMPLE_CAST.entries()) {
-        const def = CHARACTERS.find((c) => c.id === s.characterId); if (!def) continue;
+        const def = CHARACTERS.find((c) => c.id === s.characterId); if (!def || !allowed(def.id)) continue;
         const img = await svgToCanvas(demoSvg(def, s.variant, 360), 360, 360);
         if (!cancelled) engine.add({ id: `sample-${i}`, def, name: s.name, img, isSample: true, arrive: false });
       }
     })();
-    return () => { cancelled = true; window.removeEventListener("resize", onResize); engine.stop(); engineRef.current = null; };
-  }, []);
-
-  // theme
-  const theme = world.data?.theme;
-  useEffect(() => { if (theme) engineRef.current?.setTheme(theme); }, [theme]);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowedKey, !!world.data, catalog.query.isPending]);
 
   // sync engine with approved characters
   useEffect(() => {
     const engine = engineRef.current; const data = world.data;
     if (!engine || !data || catalog.query.isPending) return;
     engine.soundOn = data.soundOn;
-    const ids = new Set(data.characters.map((c) => c.id));
+    const visible = data.characters.filter((c) => allowed(c.characterId));
+    const ids = new Set(visible.map((c) => c.id));
     for (const id of engine.patronIds()) if (!ids.has(id)) { engine.remove(id); known.current.delete(id); }
     for (const id of [...known.current.keys()]) if (!ids.has(id)) known.current.delete(id);
     const arrive = !firstLoad.current;
     firstLoad.current = false;
-    for (const c of data.characters) {
+    for (const c of visible) {
       if (known.current.has(c.id)) {
         if (known.current.get(c.id) !== c.name) { engine.setName(c.id, c.name); known.current.set(c.id, c.name); }
         continue;
@@ -95,7 +125,8 @@ function WorldPage() {
       img.onerror = () => known.current.delete(c.id);
       img.src = c.url;
     }
-  }, [world.data, catalog.characters, catalog.query.isPending]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [world.data, catalog.characters, catalog.query.isPending, allowedKey]);
 
   // realtime doorbell: any change → refetch; reconnects catch up automatically
   useEffect(() => {

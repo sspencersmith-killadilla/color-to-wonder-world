@@ -28,7 +28,7 @@ export const Route = createFileRoute("/templates")({
 
 function Templates() {
   const [printing, setPrinting] = useState<string | null>(null);
-  const { characters } = useCatalog();
+  const { available: characters } = useCatalog();
   const submit = useServerFn(submitScan);
   const test = useMutation({
     mutationFn: async (def: CharacterDef) => {

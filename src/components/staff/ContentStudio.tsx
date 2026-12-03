@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, ImagePlus, Trash2 } from "lucide-react";
+import { Check, ImagePlus, Mountain, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -12,7 +12,8 @@ import {
 } from "@/lib/characters/registry";
 import { sheetSvg } from "@/lib/characters/sheet";
 import { THEMES } from "@/lib/themes";
-import { addCustomCharacter, removeCustomCharacter } from "@/lib/world.functions";
+import { addCustomCharacter, addCustomWorld, removeCustomCharacter, removeCustomWorld, setCharacterWorlds } from "@/lib/world.functions";
+import { allowedInWorld } from "@/lib/world-rules";
 
 const MAX_ART_CHARS = 700_000;
 const DEFAULT_MOTION: Record<ZoneId, MotionId> = { space: "rocket", sky: "bird", kingdom: "knight", ocean: "swim" };
@@ -34,10 +35,64 @@ async function fileToArt(file: File): Promise<string> {
   return c.toDataURL("image/png");
 }
 
+/** Shrink a background photo/painting to a TV-sized JPEG data URL. */
+async function fileToBackdrop(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error("decode")); img.src = url; });
+    const scale = Math.min(1, 1920 / img.naturalWidth, 1200 / img.naturalHeight);
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
 export function ContentStudio({ pin, theme, onTheme }: { pin: string; theme: string; onTheme: (id: string) => void }) {
   const qc = useQueryClient();
-  const { characters } = useCatalog();
+  const { characters, worlds, characterWorlds } = useCatalog();
   const custom = characters.filter((c) => c.custom);
+  const addWorld = useServerFn(addCustomWorld);
+  const removeWorld = useServerFn(removeCustomWorld);
+  const setWorlds = useServerFn(setCharacterWorlds);
+  const allWorlds = [...THEMES.map((t) => ({ id: t.id, label: t.label, emoji: t.emoji })), ...worlds.map((w) => ({ id: w.id, label: w.label, emoji: "🖼️" }))];
+  const [wLabel, setWLabel] = useState("");
+  const [wBase, setWBase] = useState("storybook");
+  const [wImage, setWImage] = useState<string | null>(null);
+  const [wKey, setWKey] = useState(0);
+  const createWorld = useMutation({
+    mutationFn: () => addWorld({ data: { pin, label: wLabel.trim(), baseTheme: wBase, imageData: wImage ?? "" } }),
+    onSuccess: () => { toast.success("World added. Tap it above to show it on the TV."); setWLabel(""); setWImage(null); setWKey((k) => k + 1); void qc.invalidateQueries({ queryKey: ["catalog"] }); },
+    onError: () => toast.error("Couldn't add that world. Please try a smaller picture."),
+  });
+  const delWorld = useMutation({
+    mutationFn: (id: string) => removeWorld({ data: { pin, id } }),
+    onSuccess: () => { toast.success("World removed."); void qc.invalidateQueries({ queryKey: ["catalog"] }); void qc.invalidateQueries({ queryKey: ["staff"] }); },
+    onError: () => toast.error("Couldn't remove it. Please try again."),
+  });
+  const saveWorlds = useMutation({
+    mutationFn: (v: { characterId: string; worlds: string[] }) => setWorlds({ data: { pin, ...v } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["catalog"] }),
+    onError: () => toast.error("Couldn't save that change. Please try again."),
+  });
+  const toggleWorld = (characterId: string, worldId: string) => {
+    const current = allWorlds.filter((w) => allowedInWorld(characterWorlds, characterId, w.id)).map((w) => w.id);
+    const next = current.includes(worldId) ? current.filter((x) => x !== worldId) : [...current, worldId];
+    if (next.length === 0) { toast.error("Each character needs at least one world."); return; }
+    saveWorlds.mutate({ characterId, worlds: next.length === allWorlds.length ? [] : next });
+  };
+  const wLabelOk = /^[A-Za-z0-9][A-Za-z0-9 ']{1,27}$/.test(wLabel.trim());
+  const onWorldFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { toast.error("Please choose a PNG, JPG or WebP picture."); return; }
+    try {
+      const data = await fileToBackdrop(file);
+      if (data.length > 2_000_000) { toast.error("That picture is too detailed. Try a smaller one."); return; }
+      setWImage(data);
+      if (!wLabel) setWLabel(file.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 ]+/g, " ").trim().slice(0, 28));
+    } catch { toast.error("Couldn't read that picture."); }
+  };
   const add = useServerFn(addCustomCharacter);
   const remove = useServerFn(removeCustomCharacter);
   const [label, setLabel] = useState("");
@@ -98,6 +153,76 @@ export function ContentStudio({ pin, theme, onTheme }: { pin: string; theme: str
               </button>
             );
           })}
+          {worlds.map((w) => {
+            const on = w.id === theme;
+            return (
+              <div key={w.id} className={`relative flex min-h-28 flex-col overflow-hidden rounded-2xl border-4 ${on ? "border-secondary" : "border-transparent hover:border-primary"}`}>
+                <button type="button" aria-pressed={on} onClick={() => !on && onTheme(w.id)} className="flex flex-1 flex-col text-left">
+                  <span className="grid h-16 w-full place-items-center bg-primary/10 text-primary"><Mountain /></span>
+                  <span className="flex items-center gap-2 bg-muted px-3 py-2 font-display text-lg">
+                    <span className="min-w-0 truncate">{w.label}</span>
+                    {on && <Check className="ml-auto size-5 shrink-0 text-secondary" />}
+                  </span>
+                </button>
+                <Button variant="outline" size="icon" className="absolute right-1 top-1 size-12 bg-card" aria-label={`Remove ${w.label}`} onClick={() => delWorld.mutate(w.id)}><Trash2 /></Button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-border p-4">
+          <h3 className="font-display text-xl">Add your own background world</h3>
+          <p className="text-sm text-muted-foreground">Upload a wide landscape picture (a painting or photo). Characters keep their places: space and sky at the top, grounds in the middle, ocean at the bottom.</p>
+          <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="grid content-start gap-3">
+              <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-primary/5 p-3 font-display text-lg text-primary">
+                <ImagePlus /> {wImage ? "Choose a different picture" : "Choose background picture"}
+                <input key={wKey} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void onWorldFile(e.target.files?.[0])} />
+              </label>
+              <label className="grid gap-1">
+                <span className="font-display text-lg">World name</span>
+                <Input value={wLabel} onChange={(e) => setWLabel(e.target.value)} maxLength={28} placeholder="Winter Wonderland" className="h-12 text-lg" />
+              </label>
+              <div className="grid gap-1">
+                <span className="font-display text-lg">Borrow effects from</span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {THEMES.map((t) => (
+                    <Button key={t.id} type="button" variant={wBase === t.id ? "default" : "outline"} className="min-h-12" onClick={() => setWBase(t.id)}>{t.emoji} {t.label}</Button>
+                  ))}
+                </div>
+              </div>
+              <Button size="lg" className="min-h-14 text-lg" disabled={!wImage || !wLabelOk || createWorld.isPending} onClick={() => createWorld.mutate()}>
+                {createWorld.isPending ? "Adding…" : "Add world"}
+              </Button>
+            </div>
+            <div className="aspect-video overflow-hidden rounded-xl border border-border bg-muted">
+              {wImage ? <img src={wImage} alt="Background preview" className="h-full w-full object-cover" />
+                : <p className="grid h-full place-items-center p-4 text-center text-sm text-muted-foreground">Preview appears here.</p>}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-[2rem] bg-card p-6 shadow-pop">
+        <h2 className="text-2xl font-bold">Which characters appear in each world</h2>
+        <p className="mt-1 text-muted-foreground">Turn a world off for a character to hide it from the TV, the scanner and the coloring sheets while that world is showing.</p>
+        <div className="mt-4 grid gap-3">
+          {characters.map((c) => (
+            <div key={c.id} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
+              <p className="truncate font-display text-lg">{c.emoji} {c.label}</p>
+              <div className="flex flex-wrap gap-2">
+                {allWorlds.map((w) => {
+                  const on = allowedInWorld(characterWorlds, c.id, w.id);
+                  return (
+                    <Button key={w.id} type="button" size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} className="min-h-12"
+                      disabled={saveWorlds.isPending} onClick={() => toggleWorld(c.id, w.id)}>
+                      {on && <Check />} {w.label}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

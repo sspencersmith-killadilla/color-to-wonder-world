@@ -3,8 +3,9 @@ import { z } from "zod";
 import { ART_DATA_URL, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
 import { THEME_IDS } from "./themes";
 import { checkName } from "./name-filter";
+import { CUSTOM_WORLD_ID, WORLD_IMAGE_DATA_URL, parseCharacterWorlds } from "./world-rules";
 import {
-  customCharacterExists, deleteScans, getSettings, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin,
+  customCharacterExists, deleteScans, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin,
 } from "./world.server";
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
@@ -111,11 +112,12 @@ export const updateSettings = createServerFn({ method: "POST" })
       reloadTime: hm.optional(),
       cleanupTime: hm.optional(),
       timezone: z.string().min(1).max(64).optional(),
-      theme: z.string().refine((v) => THEME_IDS.includes(v)).optional(),
+      theme: z.string().refine((v) => THEME_IDS.includes(v) || CUSTOM_WORLD_ID.test(v)).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     await requireStaff(data.pin);
+    if (data.theme && !THEME_IDS.includes(data.theme) && !(await getCustomWorldImage(data.theme))) throw new Error("Unknown world");
     const patch: { approval_mode?: boolean; sound_on?: boolean; reload_time?: string; cleanup_time?: string; timezone?: string; theme?: string } = {};
     if (data.approvalMode !== undefined) patch.approval_mode = data.approvalMode;
     if (data.soundOn !== undefined) patch.sound_on = data.soundOn;
@@ -130,9 +132,63 @@ export const updateSettings = createServerFn({ method: "POST" })
 
 // Public: the character catalog (built-ins live in code; staff-added ones come from here) + theme.
 export const getCatalog = createServerFn({ method: "GET" }).handler(async () => {
-  const [custom, settings] = await Promise.all([listCustomCharacters(), getSettings()]);
-  return { custom, theme: settings.theme };
+  const [custom, worlds, settings] = await Promise.all([listCustomCharacters(), listCustomWorlds(), getSettings()]);
+  return { custom, worlds, theme: settings.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds) };
 });
+
+// Public: an uploaded world's background picture (fetched separately so the catalog stays small).
+export const getWorldImage = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().regex(CUSTOM_WORLD_ID) }).parse(d))
+  .handler(async ({ data }) => ({ image: await getCustomWorldImage(data.id) }));
+
+const MAX_WORLD_CHARS = 2_000_000;
+export const addCustomWorld = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    pinSchema.extend({
+      label: z.string().trim().min(2).max(28).regex(/^[A-Za-z0-9][A-Za-z0-9 ']*$/),
+      baseTheme: z.string().refine((v) => THEME_IDS.includes(v)),
+      imageData: z.string().max(MAX_WORLD_CHARS).regex(WORLD_IMAGE_DATA_URL),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireStaff(data.pin);
+    const slug = data.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "world";
+    const id = `w-${slug}-${crypto.randomUUID().slice(0, 6)}`;
+    const { error } = await (await admin()).from("custom_worlds").insert({ id, label: data.label, base_theme: data.baseTheme, image_data: data.imageData });
+    if (error) throw new Error(error.message);
+    return { id };
+  });
+
+export const removeCustomWorld = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CUSTOM_WORLD_ID) }).parse(d))
+  .handler(async ({ data }) => {
+    await requireStaff(data.pin);
+    const db = await admin();
+    const settings = await getSettings();
+    if (settings.theme === data.id) await db.from("world_settings").update({ theme: "storybook" }).eq("id", 1);
+    const { error } = await db.from("custom_worlds").update({ active: false }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Staff: limit a character to some worlds; an empty list means every world. */
+export const setCharacterWorlds = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    pinSchema.extend({
+      characterId: z.string().min(1).max(64),
+      worlds: z.array(z.string().refine((v) => THEME_IDS.includes(v) || CUSTOM_WORLD_ID.test(v))).max(60),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireStaff(data.pin);
+    const settings = await getSettings();
+    const map = parseCharacterWorlds(settings.character_worlds);
+    if (data.worlds.length === 0) delete map[data.characterId];
+    else map[data.characterId] = [...new Set(data.worlds)];
+    const { error } = await (await admin()).from("world_settings").update({ character_worlds: map }).eq("id", 1);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
 
 const MAX_ART_CHARS = 700_000;
 export const addCustomCharacter = createServerFn({ method: "POST" })
@@ -164,3 +220,9 @@ export const removeCustomCharacter = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// Public: a family's take-home keepsake. The unguessable scan id is the key; it stops working
+// once the scan is deleted at the nightly cleanup (or rejected/removed by staff).
+export const getKeepsake = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => ({ keepsake: await getKeepsakeScan(data.id) }));

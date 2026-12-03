@@ -38,13 +38,13 @@ export async function insertScan(characterId: string, firstName: string | null, 
   const up = await supabaseAdmin.storage.from(BUCKET).upload(path, png, { contentType: "image/png" });
   if (up.error) throw new Error(up.error.message);
   const approved = !settings.approval_mode;
-  const { error } = await supabaseAdmin.from("scans").insert({
+  const { data: row, error } = await supabaseAdmin.from("scans").insert({
     character_id: characterId,
     first_name: firstName,
     image_path: path,
     status: approved ? "approved" : "pending",
     approved_at: approved ? new Date().toISOString() : null,
-  });
+  }).select("id").single();
   if (error) {
     await supabaseAdmin.storage.from(BUCKET).remove([path]);
     throw new Error(error.message);
@@ -52,7 +52,7 @@ export async function insertScan(characterId: string, firstName: string | null, 
   const { date } = localParts(settings.timezone);
   const count = settings.scans_today_date === date ? settings.scans_today + 1 : 1;
   await supabaseAdmin.from("world_settings").update({ scans_today: count, scans_today_date: date }).eq("id", 1);
-  return { approved };
+  return { approved, id: row.id };
 }
 
 export async function deleteScans(ids: string[] | "all") {
@@ -92,4 +92,26 @@ export async function customCharacterExists(id: string) {
   const { data, error } = await supabaseAdmin.from("custom_characters").select("id").eq("id", id).eq("active", true).maybeSingle();
   if (error) throw new Error(error.message);
   return data !== null;
+}
+
+export async function listCustomWorlds() {
+  const { data, error } = await supabaseAdmin.from("custom_worlds")
+    .select("id,label,base_theme").eq("active", true).order("created_at", { ascending: true }).limit(40);
+  if (error) throw new Error(error.message);
+  return data.map((r) => ({ id: r.id, label: r.label, baseTheme: r.base_theme }));
+}
+
+export async function getCustomWorldImage(id: string) {
+  const { data, error } = await supabaseAdmin.from("custom_worlds").select("image_data").eq("id", id).eq("active", true).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.image_data ?? null;
+}
+
+/** Take-home keepsake: the cutout for one scan, while it still exists (deleted at nightly cleanup). */
+export async function getKeepsakeScan(id: string) {
+  const { data, error } = await supabaseAdmin.from("scans").select("character_id,first_name,image_path").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const urls = await signUrls([data.image_path]);
+  return { characterId: data.character_id, name: data.first_name, url: urls[data.image_path] ?? "" };
 }

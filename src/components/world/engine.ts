@@ -71,6 +71,14 @@ export class WorldEngine {
     this.buildScene();
   }
 
+  /** Staff-uploaded background picture painted over the scenery (null = painted scenery only). */
+  private backdrop: HTMLImageElement | null = null;
+  setBackdrop(img: HTMLImageElement | null) {
+    if (img === this.backdrop) return;
+    this.backdrop = img;
+    this.buildScene();
+  }
+
   // ---------- painted backdrop (rebuilt on resize / theme change) ----------
   private buildScene() {
     const { W, H } = this; const Z = this.Z; const T = this.theme; const C = T.c;
@@ -223,6 +231,12 @@ export class WorldEngine {
       const rx = srand(L, R), rr = srand(H * 0.01, H * 0.02);
       g.fillStyle = mix(C.seaDeep, "#888888", 0.4); g.beginPath(); g.ellipse(rx, H - H * 0.02, rr * 1.4, rr, 0, Math.PI, 0); g.fill();
       g.fillStyle = pick(["#ffd6a5", "#ffadad", "#fdffb6"]); g.beginPath(); g.arc(rx + rr * 2, H - H * 0.016, rr * 0.35, Math.PI, 0); g.fill();
+    }
+    if (this.backdrop && this.backdrop.naturalWidth > 0) {
+      const b = this.backdrop; const bw = R - L;
+      const k = Math.max(bw / b.naturalWidth, H / b.naturalHeight);
+      const dw = b.naturalWidth * k, dh = b.naturalHeight * k;
+      g.drawImage(b, L + (bw - dw) / 2, (H - dh) / 2, dw, dh);
     }
     // soft vignette for a framed, storybook look
     const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);

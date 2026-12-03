@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
 import { Camera, ImageUp, RotateCw, ArrowLeft, ArrowRight, Rocket, RefreshCw } from "lucide-react";
 import { PageShell } from "@/components/site/PageShell";
 import { Confetti } from "@/components/site/Confetti";
@@ -85,7 +86,8 @@ function ScanPage() {
   const [vibrancy, setVibrancy] = useState(35);
   const [name, setName] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
-  const [result, setResult] = useState<{ approved: boolean } | null>(null);
+  const [result, setResult] = useState<{ approved: boolean; id: string } | null>(null);
+  const [keepQr, setKeepQr] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(RESET_SECONDS);
   const [hasCut, setHasCut] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,13 +95,13 @@ function ScanPage() {
   const cutout = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const submit = useServerFn(submitScan);
-  const { characters } = useCatalog();
+  const { available: characters } = useCatalog();
   const def = characterId ? characters.find((c) => c.id === characterId) : undefined;
   const nameCheck = checkName(name);
 
   const reset = useCallback(() => {
     setStep(1); setCharacterId(null); setSource(null); setCorners(DEFAULT_CORNERS);
-    setCleanup(50); setVibrancy(35); setName(""); setStatus("idle"); setResult(null);
+    setCleanup(50); setVibrancy(35); setName(""); setStatus("idle"); setResult(null); setKeepQr(null);
     straight.current = null; cutout.current = null; setHasCut(false); setCountdown(RESET_SECONDS);
   }, []);
 
@@ -153,6 +155,7 @@ function ScanPage() {
     try {
       const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current) } });
       setResult(r); setStatus("idle"); setStep(4);
+      void QRCode.toDataURL(`${window.location.origin}/keepsake/${r.id}`, { margin: 1, width: 360, color: { dark: "#24324a", light: "#ffffff" } }).then(setKeepQr).catch(() => {});
       setSource(null); straight.current = null;
     } catch {
       setStatus("error"); // keep the cutout so they can retry
@@ -273,6 +276,13 @@ function ScanPage() {
           <div aria-hidden className="text-7xl">{result?.approved ? "🚀" : "🌟"}</div>
           <h1 className="mt-3 text-4xl font-bold">{result?.approved ? "Your character is on its way!" : "A grown-up will add it soon!"}</h1>
           <p className="mt-2 text-lg text-muted-foreground">Look for it on the big screen.</p>
+          {keepQr && (
+            <div className="mx-auto mt-5 flex max-w-sm flex-col items-center gap-2 rounded-2xl bg-sky-wash p-4">
+              <img src={keepQr} alt="QR code to save this character to a phone" className="size-44 rounded-xl bg-card p-2" />
+              <p className="font-display text-lg">Grown-ups: scan to save it to your phone</p>
+              <p className="text-sm text-muted-foreground">The link works until tonight's cleanup.</p>
+            </div>
+          )}
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <Button size="lg" className="min-h-14 text-lg" onClick={reset}>Scan another</Button>
             <Button size="lg" variant="outline" className="min-h-14 text-lg" asChild><Link to="/world">Watch the world</Link></Button>

@@ -58,3 +58,15 @@ describe("staff-added characters", () => {
 describe("world themes", () => {
   it("falls back to Storybook Classic for an unknown theme", () => expect(getTheme("nope").id).toBe("storybook"));
 });
+
+import { allowedInWorld } from "@/lib/world-rules";
+describe("character worlds", () => {
+  it("shows a character everywhere when no worlds are chosen", () => {
+    expect(allowedInWorld({}, "fish", "outer-space")).toBe(true);
+  });
+  it("hides a character from worlds staff turned off", () => {
+    const map = { fish: ["ocean-reef"] };
+    expect(allowedInWorld(map, "fish", "outer-space")).toBe(false);
+    expect(allowedInWorld(map, "fish", "ocean-reef")).toBe(true);
+  });
+});

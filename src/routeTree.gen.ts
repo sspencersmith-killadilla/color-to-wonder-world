@@ -14,6 +14,7 @@ import { Route as ScanRouteImport } from './routes/scan'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as WorldRouteImport } from './routes/world'
+import { Route as KeepsakeIdRouteImport } from './routes/keepsake.$id'
 import { Route as ApiPublicNightlyCleanupRouteImport } from './routes/api/public/nightly-cleanup'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const WorldRoute = WorldRouteImport.update({
   path: '/world',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KeepsakeIdRoute = KeepsakeIdRouteImport.update({
+  id: '/keepsake/$id',
+  path: '/keepsake/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicNightlyCleanupRoute = ApiPublicNightlyCleanupRouteImport.update({
   id: '/api/public/nightly-cleanup',
   path: '/api/public/nightly-cleanup',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/staff': typeof StaffRoute
   '/templates': typeof TemplatesRoute
   '/world': typeof WorldRoute
+  '/keepsake/$id': typeof KeepsakeIdRoute
   '/api/public/nightly-cleanup': typeof ApiPublicNightlyCleanupRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/staff': typeof StaffRoute
   '/templates': typeof TemplatesRoute
   '/world': typeof WorldRoute
+  '/keepsake/$id': typeof KeepsakeIdRoute
   '/api/public/nightly-cleanup': typeof ApiPublicNightlyCleanupRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/staff': typeof StaffRoute
   '/templates': typeof TemplatesRoute
   '/world': typeof WorldRoute
+  '/keepsake/$id': typeof KeepsakeIdRoute
   '/api/public/nightly-cleanup': typeof ApiPublicNightlyCleanupRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/templates'
     | '/world'
+    | '/keepsake/$id'
     | '/api/public/nightly-cleanup'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/templates'
     | '/world'
+    | '/keepsake/$id'
     | '/api/public/nightly-cleanup'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/templates'
     | '/world'
+    | '/keepsake/$id'
     | '/api/public/nightly-cleanup'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   StaffRoute: typeof StaffRoute
   TemplatesRoute: typeof TemplatesRoute
   WorldRoute: typeof WorldRoute
+  KeepsakeIdRoute: typeof KeepsakeIdRoute
   ApiPublicNightlyCleanupRoute: typeof ApiPublicNightlyCleanupRoute
 }
 
@@ -145,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/keepsake/$id': {
+      id: '/keepsake/$id'
+      path: '/keepsake/$id'
+      fullPath: '/keepsake/$id'
+      preLoaderRoute: typeof KeepsakeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/nightly-cleanup': {
       id: '/api/public/nightly-cleanup'
       path: '/api/public/nightly-cleanup'
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   StaffRoute: StaffRoute,
   TemplatesRoute: TemplatesRoute,
   WorldRoute: WorldRoute,
+  KeepsakeIdRoute: KeepsakeIdRoute,
   ApiPublicNightlyCleanupRoute: ApiPublicNightlyCleanupRoute,
 }
 export const routeTree = rootRouteImport
