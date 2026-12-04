@@ -32,3 +32,7 @@ No Lovable account, Lovable hosting, AI service, or paid image-processing servic
 ## Source documents
 
 These files are versioned with the application. When upgrading StoryWorld Live, use the documentation from the same source revision as the code.
+
+## License
+
+StoryWorld Live is open source under the [MIT License](../LICENSE). You may copy, modify, redistribute, and operate it, including commercially, provided the copyright and license notice are kept with the software. Third-party fonts and packages keep their own licenses, listed in the [repository README](../README.md#third-party-materials).

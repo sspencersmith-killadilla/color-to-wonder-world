@@ -39,7 +39,7 @@ Some package and environment names retain historical `Lovable` labels. For examp
 
 The source includes a Lovable-related development build package and error-reporting integration, but normal operation does not require a Lovable login, project, API key, or hosted deployment.
 
-If you plan to distribute the repository publicly, have the code owner choose and add an appropriate open-source license. Technical self-hosting and legal redistribution permission are separate decisions.
+The code in this repository is released under the [MIT License](../LICENSE): any library may copy, modify, redistribute, and run it, including commercially, with no permission to request. The documentation, character line art, and sample artwork are covered by the same license.
 
 ## 2. Architecture and data flow
 

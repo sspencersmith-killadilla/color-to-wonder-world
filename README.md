@@ -108,3 +108,24 @@ Backend backups require a matching retention policy: a backup made before cleanu
 ## Project development
 
 The repository can be developed with standard local tooling. Its connected Lovable project is optional for operating a self-hosted installation.
+
+## License
+
+StoryWorld Live is open source software released under the [MIT License](LICENSE).
+
+You may copy, modify, redistribute, and operate this software, including for commercial use, as long as the copyright notice and license text stay with it. No patent grant is implied beyond the license text, and the software comes with no warranty.
+
+This covers the application source, the character line art and sample artwork, and everything in `docs/`.
+
+## Third-party materials
+
+Bundled and referenced materials keep their own licenses, all permissive:
+
+| Material                                                                                     | License                                          |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| npm dependencies (React, TanStack, Radix, Tailwind, Supabase client, `qrcode`, and the rest) | MIT, ISC, Apache-2.0, BSD-2/3-Clause, or MPL-2.0 |
+| `@lovable.dev/vite-tanstack-config` (development build tooling)                              | MIT                                              |
+| Fredoka and Plus Jakarta Sans web fonts, loaded from Google Fonts                            | SIL Open Font License 1.1                        |
+| `caniuse-lite` (transitive browser-support data)                                             | CC-BY-4.0                                        |
+
+The fonts are loaded at runtime from Google Fonts rather than bundled; a self-hosted installation may vendor them under the SIL Open Font License.
