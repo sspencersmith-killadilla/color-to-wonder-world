@@ -162,6 +162,85 @@ export function removePaper(src: Px, cleanup: number): Px {
   return { data: out, width, height };
 }
 
+/**
+ * Background-aware paper removal. Only paper connected to the outer edge
+ * (flood-filled up to the dark outlines) becomes transparent, so uncoloured
+ * white areas INSIDE a closed outline stay solid white. Small leftover specks
+ * (dust, smudges, paper grain) are then erased.
+ */
+export function removeBackground(src: Px, cleanup: number): Px {
+  const { width: w, height: h } = src;
+  const n = w * h;
+  const ramp = removePaper(src, cleanup); // alpha + un-mixed colour for edge pixels
+  const d = src.data;
+  // outline barrier: dark pixels, thickened by 1px so small pen gaps don't leak
+  const dark = new Uint8Array(n);
+  for (let p = 0; p < n; p++) {
+    const i = p * 4;
+    if ((d[i]! + d[i + 1]! + d[i + 2]!) / 3 < 110) dark[p] = 1;
+  }
+  const wall = new Uint8Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!dark[y * w + x]) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = y + dy, xx = x + dx;
+      if (yy >= 0 && xx >= 0 && yy < h && xx < w) wall[yy * w + xx] = 1;
+    }
+  }
+  // flood from the border through anything that isn't solid ink/colour
+  const outside = new Uint8Array(n);
+  const stack: number[] = [];
+  const passable = (p: number) => !wall[p] && ramp.data[p * 4 + 3]! < 200;
+  const seed = (p: number) => { if (!outside[p] && passable(p)) { outside[p] = 1; stack.push(p); } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % w;
+    if (x > 0) seed(p - 1);
+    if (x < w - 1) seed(p + 1);
+    if (p >= w) seed(p - w);
+    if (p < n - w) seed(p + w);
+  }
+  const out = new Uint8ClampedArray(d.length);
+  for (let p = 0; p < n; p++) {
+    const i = p * 4;
+    if (outside[p]) {
+      out[i] = ramp.data[i]!; out[i + 1] = ramp.data[i + 1]!; out[i + 2] = ramp.data[i + 2]!; out[i + 3] = ramp.data[i + 3]!;
+    } else {
+      // inside the outline: keep the real colour, fully opaque (white stays white)
+      out[i] = d[i]!; out[i + 1] = d[i + 1]!; out[i + 2] = d[i + 2]!; out[i + 3] = d[i + 3]!;
+    }
+  }
+  return despeckle({ data: out, width: w, height: h }, Math.max(12, Math.round(n * 0.0004)));
+}
+
+/** Erase visible islands smaller than minArea pixels (8-connected). */
+export function despeckle(src: Px, minArea: number): Px {
+  const { width: w, height: h } = src;
+  const n = w * h;
+  const out = new Uint8ClampedArray(src.data);
+  const seen = new Uint8Array(n);
+  const comp: number[] = [];
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || out[s * 4 + 3]! <= 25) continue;
+    comp.length = 0;
+    const stack = [s]; seen[s] = 1;
+    while (stack.length) {
+      const p = stack.pop()!; comp.push(p);
+      const x = p % w, y = (p - x) / w;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const yy = y + dy, xx = x + dx;
+        if (yy < 0 || xx < 0 || yy >= h || xx >= w) continue;
+        const q = yy * w + xx;
+        if (!seen[q] && out[q * 4 + 3]! > 25) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    if (comp.length < minArea) for (const p of comp) out[p * 4 + 3] = 0;
+  }
+  return { data: out, width: w, height: h };
+}
+
 /** Boost saturation (vibrancy 0..100; 0 leaves colours unchanged). */
 export function boostColor(src: Px, vibrancy: number): Px {
   const f = 1 + vibrancy / 50;
@@ -211,5 +290,5 @@ export function trimTransparent(src: Px, pad = 6): Px | null {
 /** Full clean-up pipeline from a straightened frame image to a transparent cutout. */
 export function makeCutout(straight: Px, frameInset: number, cleanup: number, vibrancy: number): Px | null {
   const inner = insetCrop(straight, frameInset);
-  return trimTransparent(boostColor(removePaper(normalizeLighting(inner), cleanup), vibrancy));
+  return trimTransparent(boostColor(removeBackground(normalizeLighting(inner), cleanup), vibrancy));
 }

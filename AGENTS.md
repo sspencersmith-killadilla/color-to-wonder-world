@@ -42,3 +42,5 @@ use the editor.
 - Staff-uploaded worlds live in `custom_worlds` (JPEG/PNG data URL, `base_theme` supplies palette/effects); `world_settings.theme` holds a built-in or `w-…` id; images load separately via `getWorldImage`. Why: keep the catalog small.
 - Per-world characters: `world_settings.character_worlds` map (missing/empty = all worlds), checked with `allowedInWorld` on TV, scanner and sheets (`useCatalog().available`). Why: one rule everywhere.
 - Keepsake links are `/keepsake/<scan id>`; they expire because the scan row is deleted at nightly cleanup. Why: no separate expiry state.
+- Paper removal flood-fills only edge-connected paper (`removeBackground`), so white inside closed outlines stays opaque; then `despeckle` drops tiny islands. Why: kids leave areas uncoloured.
+- `world_settings.show_samples` controls demo characters on the TV; "Clear the world" also turns it off. Why: staff want a truly empty stage.

@@ -93,7 +93,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
     onError: () => toast.error("That didn't work. Please try again."),
   });
   const settings = useMutation({
-    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; reloadTime?: string; cleanupTime?: string; timezone?: string; theme?: string }) =>
+    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; showSamples?: boolean; reloadTime?: string; cleanupTime?: string; timezone?: string; theme?: string }) =>
       save({ data: { pin, ...v } }),
     onSuccess: () => { toast.success("Saved"); void qc.invalidateQueries({ queryKey: ["staff"] }); },
     onError: () => toast.error("Couldn't save. Please try again."),
@@ -125,6 +125,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
           checked={d.settings.approvalMode} onChange={(v) => settings.mutate({ approvalMode: v })}
         />
         <Toggle label="TV sound" hint="Soft chimes when characters arrive." checked={d.settings.soundOn} onChange={(v) => settings.mutate({ soundOn: v })} />
+        <Toggle label="Demo characters" hint="Show the example characters on the TV. Turn off for a clean stage." checked={d.settings.showSamples} onChange={(v) => settings.mutate({ showSamples: v })} />
         <TimeField label="Nightly TV reload" value={d.settings.reloadTime} onSave={(v) => settings.mutate({ reloadTime: v })} />
         <TimeField label="Delete all scans each night at" value={d.settings.cleanupTime} onSave={(v) => settings.mutate({ cleanupTime: v })} />
         <div className="md:col-span-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -166,7 +167,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
               <AlertDialogHeader>
                 <AlertDialogTitle>Clear the world?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This removes every patron character and deletes all scans and names, including the approval queue. The sample characters stay.
+                  This removes every patron character and deletes all scans and names, including the approval queue. The demo characters are hidden too, so the stage is empty. Turn them back on with the Demo characters switch.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

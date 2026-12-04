@@ -40,6 +40,7 @@ export const getWorld = createServerFn({ method: "GET" }).handler(async () => {
   const urls = await signUrls(data.map((r) => r.image_path));
   return {
     soundOn: settings.sound_on,
+    showSamples: settings.show_samples,
     theme: settings.theme,
     reloadTime: settings.reload_time,
     characters: data.reverse().map((r) => ({
@@ -72,7 +73,7 @@ export const getStaffData = createServerFn({ method: "POST" })
     const today = localParts(settings.timezone).date;
     return {
       settings: {
-        approvalMode: settings.approval_mode, soundOn: settings.sound_on, reloadTime: settings.reload_time,
+        approvalMode: settings.approval_mode, soundOn: settings.sound_on, showSamples: settings.show_samples, reloadTime: settings.reload_time,
         cleanupTime: settings.cleanup_time, timezone: settings.timezone, theme: settings.theme,
       },
       scansToday: settings.scans_today_date === today ? settings.scans_today : 0,
@@ -92,7 +93,12 @@ export const staffAction = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await requireStaff(data.pin);
-    if (data.action === "clearWorld") return { count: await deleteScans("all") };
+    if (data.action === "clearWorld") {
+      const count = await deleteScans("all");
+      const { error } = await (await admin()).from("world_settings").update({ show_samples: false }).eq("id", 1);
+      if (error) throw new Error(error.message);
+      return { count };
+    }
     if (!data.id) throw new Error("Missing id");
     if (data.action === "reject" || data.action === "remove") return { count: await deleteScans([data.id]) };
     const patch =
@@ -109,6 +115,7 @@ export const updateSettings = createServerFn({ method: "POST" })
     pinSchema.extend({
       approvalMode: z.boolean().optional(),
       soundOn: z.boolean().optional(),
+      showSamples: z.boolean().optional(),
       reloadTime: hm.optional(),
       cleanupTime: hm.optional(),
       timezone: z.string().min(1).max(64).optional(),
@@ -118,9 +125,10 @@ export const updateSettings = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireStaff(data.pin);
     if (data.theme && !THEME_IDS.includes(data.theme) && !(await getCustomWorldImage(data.theme))) throw new Error("Unknown world");
-    const patch: { approval_mode?: boolean; sound_on?: boolean; reload_time?: string; cleanup_time?: string; timezone?: string; theme?: string } = {};
+    const patch: { approval_mode?: boolean; sound_on?: boolean; show_samples?: boolean; reload_time?: string; cleanup_time?: string; timezone?: string; theme?: string } = {};
     if (data.approvalMode !== undefined) patch.approval_mode = data.approvalMode;
     if (data.soundOn !== undefined) patch.sound_on = data.soundOn;
+    if (data.showSamples !== undefined) patch.show_samples = data.showSamples;
     if (data.reloadTime) patch.reload_time = data.reloadTime;
     if (data.cleanupTime) patch.cleanup_time = data.cleanupTime;
     if (data.timezone) patch.timezone = data.timezone;

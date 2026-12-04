@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkName } from "@/lib/name-filter";
 import { cleanupDue } from "@/lib/local-time";
-import { removePaper, warpQuad, type Px } from "@/lib/image-processing";
+import { removeBackground, removePaper, warpQuad, type Px } from "@/lib/image-processing";
 
 describe("first name rules", () => {
   it("allows a blank name", () => expect(checkName("  ")).toEqual({ ok: true, name: null }));
@@ -68,5 +68,26 @@ describe("character worlds", () => {
     const map = { fish: ["ocean-reef"] };
     expect(allowedInWorld(map, "fish", "outer-space")).toBe(false);
     expect(allowedInWorld(map, "fish", "ocean-reef")).toBe(true);
+  });
+});
+
+describe("background removal", () => {
+  // 20x20 white page with a black square outline (5..14) and a stray dark speck
+  const page = (): Px => {
+    const w = 20, h = 20, data = new Uint8ClampedArray(w * h * 4).fill(255);
+    const ink = (x: number, y: number) => { const i = (y * w + x) * 4; data[i] = data[i + 1] = data[i + 2] = 0; };
+    for (let k = 5; k <= 14; k++) { ink(k, 5); ink(k, 14); ink(5, k); ink(14, k); }
+    ink(1, 1);
+    return { data, width: w, height: h };
+  };
+  const alpha = (p: Px, x: number, y: number) => p.data[(y * p.width + x) * 4 + 3];
+  it("keeps uncoloured white inside a closed outline", () => {
+    expect(alpha(removeBackground(page(), 50), 9, 9)).toBe(255);
+  });
+  it("makes outside paper transparent", () => {
+    expect(alpha(removeBackground(page(), 50), 2, 17)).toBe(0);
+  });
+  it("erases tiny specks outside the drawing", () => {
+    expect(alpha(removeBackground(page(), 50), 1, 1)).toBe(0);
   });
 });

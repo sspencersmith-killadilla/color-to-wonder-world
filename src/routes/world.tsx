@@ -80,7 +80,8 @@ function WorldPage() {
   // which characters belong in this world
   const cw = catalog.characterWorlds;
   const allowed = (id: string) => !theme || allowedInWorld(cw, id, theme);
-  const allowedKey = theme ? CHARACTERS.filter((c) => allowed(c.id)).map((c) => c.id).join(",") + "|" + JSON.stringify(cw) : "";
+  const showSamples = world.data?.showSamples ?? true;
+  const allowedKey = theme ? String(showSamples) + "|" + CHARACTERS.filter((c) => allowed(c.id)).map((c) => c.id).join(",") + "|" + JSON.stringify(cw) : "";
 
   // sample cast (only characters allowed in this world)
   useEffect(() => {
@@ -88,6 +89,7 @@ function WorldPage() {
     let cancelled = false;
     SAMPLE_CAST.forEach((_, i) => engine.remove(`sample-${i}`));
     void (async () => {
+      if (!showSamples) return;
       for (const [i, s] of SAMPLE_CAST.entries()) {
         const def = CHARACTERS.find((c) => c.id === s.characterId); if (!def || !allowed(def.id)) continue;
         const img = await svgToCanvas(demoSvg(def, s.variant, 360), 360, 360);

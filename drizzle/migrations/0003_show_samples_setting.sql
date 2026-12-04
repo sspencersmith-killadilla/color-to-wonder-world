@@ -1,0 +1,1 @@
+ALTER TABLE public.world_settings ADD COLUMN show_samples boolean NOT NULL DEFAULT true;

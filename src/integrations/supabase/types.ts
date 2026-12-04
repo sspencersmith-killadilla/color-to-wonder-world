@@ -120,6 +120,7 @@ export type Database = {
           reload_time: string
           scans_today: number
           scans_today_date: string | null
+          show_samples: boolean
           sound_on: boolean
           theme: string
           timezone: string
@@ -134,6 +135,7 @@ export type Database = {
           reload_time?: string
           scans_today?: number
           scans_today_date?: string | null
+          show_samples?: boolean
           sound_on?: boolean
           theme?: string
           timezone?: string
@@ -147,6 +149,7 @@ export type Database = {
           reload_time?: string
           scans_today?: number
           scans_today_date?: string | null
+          show_samples?: boolean
           sound_on?: boolean
           theme?: string
           timezone?: string
