@@ -20,21 +20,39 @@ import { EditWorldAreas, WorldAreaEditor } from "./WorldAreaEditor";
 const MAX_ART_CHARS = 700_000;
 const DEFAULT_MOTION: Record<ZoneId, MotionId> = { space: "rocket", sky: "bird", kingdom: "knight", ocean: "swim" };
 
-/** Shrink raster line art and return a PNG data URL; SVGs pass through untouched. */
+/** Rasterize line art, trim empty margins, and center the ink so its longest side fills 85% of a square, like the built-in sheets. */
 async function fileToArt(file: File): Promise<string> {
   const raw = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error("read"));
     r.readAsDataURL(file);
   });
-  if (file.type === "image/svg+xml") return raw;
   const img = new Image();
   await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error("decode")); img.src = raw; });
-  const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
-  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/png");
+  let w = img.naturalWidth || 1200, h = img.naturalHeight || 1200;
+  const up = Math.min(4, 1200 / Math.max(w, h));
+  w = Math.max(1, Math.round(w * up)); h = Math.max(1, Math.round(h * up));
+  const src = document.createElement("canvas");
+  src.width = w; src.height = h;
+  const sctx = src.getContext("2d")!;
+  sctx.drawImage(img, 0, 0, w, h);
+  const px = sctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    const ink = px[i + 3]! > 40 && (px[i]! + px[i + 1]! + px[i + 2]!) < 600;
+    if (ink) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const S = 900, fit = (S * 0.85) / Math.max(bw, bh);
+  const dw = bw * fit, dh = bh * fit;
+  const out = document.createElement("canvas");
+  out.width = S; out.height = S;
+  const octx = out.getContext("2d")!;
+  octx.imageSmoothingQuality = "high";
+  octx.drawImage(src, x0, y0, bw, bh, (S - dw) / 2, (S - dh) / 2, dw, dh);
+  return out.toDataURL("image/png");
 }
 
 /** Shrink a background photo/painting to a TV-sized JPEG data URL. */

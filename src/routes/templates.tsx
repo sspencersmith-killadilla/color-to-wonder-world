@@ -1,17 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Download, Printer, Tv } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { PageShell } from "@/components/site/PageShell";
 import { Button } from "@/components/ui/button";
-import { demoSvg, ZONE_LABELS, type CharacterDef } from "@/lib/characters/registry";
+import { ZONE_LABELS, type CharacterDef } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { sheetSvg } from "@/lib/characters/sheet";
 import { sheetScanUrl } from "@/lib/sheet-links";
-import { canvasToBase64Png, downloadCanvas, svgToCanvas } from "@/lib/svg-raster";
-import { submitScan } from "@/lib/world.functions";
+import { downloadCanvas, svgToCanvas } from "@/lib/svg-raster";
 
 export const Route = createFileRoute("/templates")({
   head: () => ({
@@ -34,15 +30,6 @@ function Templates() {
   useEffect(() => setOrigin(window.location.origin), []);
   const { screen } = Route.useSearch();
   const { available: characters } = useCatalog(screen);
-  const submit = useServerFn(submitScan);
-  const test = useMutation({
-    mutationFn: async (def: CharacterDef) => {
-      const canvas = await svgToCanvas(demoSvg(def, Math.floor(Math.random() * 2), 512), 512, 512);
-      return submit({ data: { characterId: def.id, firstName: "", ...(screen ? { screenId: screen } : {}), pngBase64: canvasToBase64Png(canvas) } });
-    },
-    onSuccess: (r) => toast.success(r.approved ? "Sent! Watch the TV." : "Sent! Approve it on the Staff page to see it on the TV."),
-    onError: () => toast.error("Couldn't reach the TV just now. Please try again."),
-  });
 
   const print = (id: string) => {
     setPrinting(id);
@@ -74,10 +61,6 @@ function Templates() {
             <div className="grid grid-cols-2 gap-2 print:hidden">
               <Button size="lg" className="min-h-12" disabled={!origin} onClick={() => print(def.id)}><Printer /> Print Sheet</Button>
               <Button size="lg" variant="outline" className="min-h-12" disabled={!origin} onClick={() => void download(def)}><Download /> Download PNG</Button>
-              <Button
-                size="lg" variant="secondary" className="col-span-2 min-h-12"
-                disabled={test.isPending} onClick={() => test.mutate(def)}
-              ><Tv /> Test on the TV</Button>
             </div>
           </article>
         ))}

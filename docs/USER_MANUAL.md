@@ -106,7 +106,6 @@ Complete this test before opening the activity to families.
 3. **Choose the starting behavior:** Turn approval mode on or off as your library prefers.
 4. **Start the TV:** Open `/world`, tap **Start display**, and confirm that the animated scene fills the screen.
 5. **Print:** Open `/templates`, print one sheet, and confirm that the whole page and all four black corner marks are visible.
-6. **Test without paper:** On the Coloring Sheets page, tap **Test on the TV** on a built-in sheet. If approval mode is on, approve it from the dashboard.
 7. **Test a real scan:** Color part of the printed sheet, scan it, align all four corner dots, adjust the preview, and launch it.
 8. **Check the name:** Add a first name and confirm that it appears below the character when it arrives. It fades after about 10 seconds.
 9. **Check staff controls:** Hide and show the name, then remove the test drawing.
@@ -114,7 +113,6 @@ Complete this test before opening the activity to families.
 11. **Check deletion:** Use **Clear the world** only when ready. Confirm that every drawing disappears and all keepsake test links expire.
 12. **Restore demos if wanted:** Turn **Demo characters** back on for each screen.
 
-**Test on the TV sends to the screen selected in the Coloring Sheets address.** Use `/templates?screen=SCREEN_ID` for another room; plain `/templates` uses Main.
 
 ## 5. Daily opening checklist
 
