@@ -32,7 +32,7 @@ export async function signUrls(paths: string[]): Promise<Record<string, string>>
   return out;
 }
 
-export async function insertScan(characterId: string, firstName: string | null, png: Uint8Array) {
+export async function insertScan(characterId: string, firstName: string | null, png: Uint8Array, screenId = "main") {
   const settings = await getSettings();
   const path = `${crypto.randomUUID()}.png`;
   const up = await supabaseAdmin.storage.from(BUCKET).upload(path, png, { contentType: "image/png" });
@@ -42,6 +42,7 @@ export async function insertScan(characterId: string, firstName: string | null, 
     character_id: characterId,
     first_name: firstName,
     image_path: path,
+    screen_id: screenId,
     status: approved ? "approved" : "pending",
     approved_at: approved ? new Date().toISOString() : null,
   }).select("id").single();
@@ -53,6 +54,22 @@ export async function insertScan(characterId: string, firstName: string | null, 
   const count = settings.scans_today_date === date ? settings.scans_today + 1 : 1;
   await supabaseAdmin.from("world_settings").update({ scans_today: count, scans_today_date: date }).eq("id", 1);
   return { approved, id: row.id };
+}
+
+export async function listScreens() {
+  const { data, error } = await supabaseAdmin.from("screens").select("id,label,theme,show_samples").eq("active", true).order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data.map((r) => ({ id: r.id, label: r.label, theme: r.theme, showSamples: r.show_samples }));
+}
+
+/** The requested screen, falling back to the main screen when it's missing or removed. */
+export async function getScreen(id: string | undefined) {
+  const all = await listScreens();
+  return all.find((s) => s.id === id) ?? all.find((s) => s.id === "main") ?? { id: "main", label: "Main screen", theme: "storybook", showSamples: true };
+}
+
+export function lifetimeCutoff(minutes: number, now = Date.now()) {
+  return new Date(now - minutes * 60_000).toISOString();
 }
 
 export async function deleteScans(ids: string[] | "all") {

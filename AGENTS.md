@@ -43,4 +43,5 @@ use the editor.
 - Per-world characters: `world_settings.character_worlds` map (missing/empty = all worlds), checked with `allowedInWorld` on TV, scanner and sheets (`useCatalog().available`). Why: one rule everywhere.
 - Keepsake links are `/keepsake/<scan id>`; they expire because the scan row is deleted at nightly cleanup. Why: no separate expiry state.
 - Paper removal flood-fills only edge-connected paper (`removeBackground`), so white inside closed outlines stays opaque; then `despeckle` drops tiny islands. Why: kids leave areas uncoloured.
-- `world_settings.show_samples` controls demo characters on the TV; "Clear the world" also turns it off. Why: staff want a truly empty stage.
+- Multiple TVs: `screens` table (id `main` always exists) owns theme + show_samples per TV (`world_settings.theme/show_samples` deprecated); `/world?screen=<id>` and its QR `/scan?screen=<id>`; scans carry `screen_id`. "Clear the world" hides samples on all screens. Why: one central staff page, many rooms.
+- Characters leave the TV `world_settings.character_minutes` after approval (server filter + client timer); rows still live until nightly cleanup so keepsakes work. Why: staff-set rotation.

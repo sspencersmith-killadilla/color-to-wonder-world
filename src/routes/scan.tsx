@@ -18,6 +18,7 @@ import { canvasToBase64Png } from "@/lib/svg-raster";
 import { submitScan } from "@/lib/world.functions";
 
 export const Route = createFileRoute("/scan")({
+  validateSearch: (s: Record<string, unknown>): { screen?: string } => (typeof s["screen"] === "string" ? { screen: s["screen"] } : {}),
   head: () => ({
     meta: [
       { title: "Scan Your Drawing — StoryWorld Live" },
@@ -95,7 +96,8 @@ function ScanPage() {
   const cutout = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const submit = useServerFn(submitScan);
-  const { available: characters } = useCatalog();
+  const { screen } = Route.useSearch();
+  const { available: characters } = useCatalog(screen);
   const def = characterId ? characters.find((c) => c.id === characterId) : undefined;
   const nameCheck = checkName(name);
 
@@ -153,7 +155,7 @@ function ScanPage() {
     if (!cutout.current || !def || !nameCheck.ok) return;
     setStatus("sending");
     try {
-      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current) } });
+      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen } });
       setResult(r); setStatus("idle"); setStep(4);
       void QRCode.toDataURL(`${window.location.origin}/keepsake/${r.id}`, { margin: 1, width: 360, color: { dark: "#24324a", light: "#ffffff" } }).then(setKeepQr).catch(() => {});
       setSource(null); straight.current = null;

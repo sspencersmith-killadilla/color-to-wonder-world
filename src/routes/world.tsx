@@ -24,6 +24,7 @@ export const Route = createFileRoute("/world")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { screen?: string } => (typeof s["screen"] === "string" ? { screen: s["screen"] } : {}),
   component: WorldPage,
 });
 
@@ -39,11 +40,13 @@ function WorldPage() {
   const [online, setOnline] = useState(true);
   const [qr, setQr] = useState<string | null>(null);
   const [corner, setCorner] = useState(0);
+  const [tick, setTick] = useState(0);
   const queryClient = useQueryClient();
-  const catalog = useCatalog();
+  const { screen } = Route.useSearch();
+  const catalog = useCatalog(screen);
   const fetchWorld = useServerFn(getWorld);
   const world = useQuery({
-    queryKey: WORLD_KEY, queryFn: () => fetchWorld(), refetchInterval: 60_000, retry: true,
+    queryKey: [...WORLD_KEY, screen ?? "main"], queryFn: () => fetchWorld({ data: { screen } }), refetchInterval: 60_000, retry: true,
     retryDelay: (n) => Math.min(30_000, 1000 * 2 ** n), refetchOnWindowFocus: false,
   });
 
@@ -105,7 +108,9 @@ function WorldPage() {
     const engine = engineRef.current; const data = world.data;
     if (!engine || !data || catalog.query.isPending) return;
     engine.soundOn = data.soundOn;
-    const visible = data.characters.filter((c) => allowed(c.characterId));
+    const lifeMs = data.characterMinutes * 60_000;
+    const now = Date.now();
+    const visible = data.characters.filter((c) => allowed(c.characterId) && (!c.approvedAt || new Date(c.approvedAt).getTime() + lifeMs > now));
     const ids = new Set(visible.map((c) => c.id));
     for (const id of engine.patronIds()) if (!ids.has(id)) { engine.remove(id); known.current.delete(id); }
     for (const id of [...known.current.keys()]) if (!ids.has(id)) known.current.delete(id);
@@ -128,7 +133,13 @@ function WorldPage() {
       img.src = c.url;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [world.data, catalog.characters, catalog.query.isPending, allowedKey]);
+  }, [world.data, catalog.characters, catalog.query.isPending, allowedKey, tick]);
+
+  // characters leave after the staff-set time limit
+  useEffect(() => {
+    const iv = setInterval(() => setTick((t) => t + 1), 10_000);
+    return () => clearInterval(iv);
+  }, []);
 
   // realtime doorbell: any change → refetch; reconnects catch up automatically
   useEffect(() => {
@@ -151,10 +162,10 @@ function WorldPage() {
 
   // QR code to /scan; move it between corners to avoid burn-in
   useEffect(() => {
-    void QRCode.toDataURL(`${window.location.origin}/scan`, { margin: 1, width: 220, color: { dark: "#24324a", light: "#ffffff" } }).then(setQr);
+    void QRCode.toDataURL(`${window.location.origin}/scan${screen ? `?screen=${encodeURIComponent(screen)}` : ""}`, { margin: 1, width: 220, color: { dark: "#24324a", light: "#ffffff" } }).then(setQr);
     const iv = setInterval(() => setCorner((c) => (c + 1) % CORNERS.length), 20 * 60_000);
     return () => clearInterval(iv);
-  }, []);
+  }, [screen]);
 
   // nightly reload at the configured local time
   const reloadTime = world.data?.reloadTime ?? "03:00";

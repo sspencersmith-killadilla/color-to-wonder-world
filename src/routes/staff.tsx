@@ -15,7 +15,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useCatalog } from "@/hooks/use-catalog";
 import { ContentStudio } from "@/components/staff/ContentStudio";
-import { getStaffData, staffAction, staffLogin, updateSettings } from "@/lib/world.functions";
+import { ScreensPanel } from "@/components/staff/ScreensPanel";
+import { THEMES } from "@/lib/themes";
+import { getStaffData, staffAction, staffLogin, updateScreen, updateSettings } from "@/lib/world.functions";
 
 export const Route = createFileRoute("/staff")({
   head: () => ({
@@ -75,7 +77,9 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   const fetchData = useServerFn(getStaffData);
   const act = useServerFn(staffAction);
   const save = useServerFn(updateSettings);
-  const { characters } = useCatalog();
+  const saveScreen = useServerFn(updateScreen);
+  const [screenId, setScreenId] = useState("main");
+  const { characters, worlds } = useCatalog();
   const labelFor = (id: string) => characters.find((c) => c.id === id)?.label ?? "Character";
   const q = useQuery({ queryKey: key, queryFn: () => fetchData({ data: { pin } }), refetchInterval: 30_000, retry: false });
 
@@ -93,8 +97,14 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
     onError: () => toast.error("That didn't work. Please try again."),
   });
   const settings = useMutation({
-    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; showSamples?: boolean; reloadTime?: string; cleanupTime?: string; timezone?: string; theme?: string }) =>
+    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; characterMinutes?: number; reloadTime?: string; cleanupTime?: string; timezone?: string }) =>
       save({ data: { pin, ...v } }),
+    onSuccess: () => { toast.success("Saved"); void qc.invalidateQueries({ queryKey: ["staff"] }); },
+    onError: () => toast.error("Couldn't save. Please try again."),
+  });
+
+  const screenTheme = useMutation({
+    mutationFn: (v: { id: string; theme: string }) => saveScreen({ data: { pin, ...v } }),
     onSuccess: () => { toast.success("Saved"); void qc.invalidateQueries({ queryKey: ["staff"] }); },
     onError: () => toast.error("Couldn't save. Please try again."),
   });
@@ -104,6 +114,12 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   const d = q.data;
   const pending = d.scans.filter((s) => s.status === "pending");
   const live = d.scans.filter((s) => s.status === "approved");
+  const screen = d.screens.find((s) => s.id === screenId) ?? d.screens[0];
+  const multi = d.screens.length > 1;
+  const screenName = (id: string) => d.screens.find((s) => s.id === id)?.label ?? "Main screen";
+  const worldLabel = (id: string) => THEMES.find((t) => t.id === id)?.label ?? worlds.find((w) => w.id === id)?.label ?? "World";
+  const counts: Record<string, number> = {};
+  for (const s of live) counts[s.screenId] = (counts[s.screenId] ?? 0) + 1;
   const deviceTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
 
   return (
@@ -125,7 +141,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
           checked={d.settings.approvalMode} onChange={(v) => settings.mutate({ approvalMode: v })}
         />
         <Toggle label="TV sound" hint="Soft chimes when characters arrive." checked={d.settings.soundOn} onChange={(v) => settings.mutate({ soundOn: v })} />
-        <Toggle label="Demo characters" hint="Show the example characters on the TV. Turn off for a clean stage." checked={d.settings.showSamples} onChange={(v) => settings.mutate({ showSamples: v })} />
+        <MinutesField value={d.settings.characterMinutes} onSave={(v) => settings.mutate({ characterMinutes: v })} />
         <TimeField label="Nightly TV reload" value={d.settings.reloadTime} onSave={(v) => settings.mutate({ reloadTime: v })} />
         <TimeField label="Delete all scans each night at" value={d.settings.cleanupTime} onSave={(v) => settings.mutate({ cleanupTime: v })} />
         <div className="md:col-span-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -136,7 +152,9 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         </div>
       </section>
 
-      <ContentStudio pin={pin} theme={d.settings.theme} onTheme={(theme) => settings.mutate({ theme })} />
+      <ScreensPanel pin={pin} screens={d.screens} selected={screen?.id ?? "main"} onSelect={setScreenId} worldLabel={worldLabel} counts={counts} />
+
+      <ContentStudio pin={pin} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? "main", theme })} />
 
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">Approval queue</h2>
@@ -146,6 +164,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
               <li key={s.id} className="rounded-2xl border border-border p-3">
                 <Thumb url={s.url} size="lg" />
                 <p className="mt-2 font-display text-xl">{s.firstName ?? "No name"} · {labelFor(s.characterId)}</p>
+                {multi && <p className="text-sm text-muted-foreground">For {screenName(s.screenId)}</p>}
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button size="lg" className="min-h-14 bg-success text-success-foreground hover:bg-success/90" onClick={() => action.mutate({ action: "approve", id: s.id })}><Check /> Approve</Button>
                   <Button size="lg" variant="destructive" className="min-h-14" onClick={() => action.mutate({ action: "reject", id: s.id })}><X /> Reject</Button>
@@ -167,7 +186,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
               <AlertDialogHeader>
                 <AlertDialogTitle>Clear the world?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This removes every patron character and deletes all scans and names, including the approval queue. The demo characters are hidden too, so the stage is empty. Turn them back on with the Demo characters switch.
+                  This removes every patron character and deletes all scans and names, including the approval queue. The demo characters are hidden on every screen too, so the stages are empty. Turn them back on with each screen's Demo characters switch.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -186,7 +205,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
                 <Thumb url={s.url} size="sm" />
                 <div className="min-w-0 sm:flex-1">
                   <p className="truncate font-display text-lg">{s.firstName ?? "No name"} {s.nameHidden && <span className="text-sm text-muted-foreground">(name hidden)</span>}</p>
-                  <p className="text-sm text-muted-foreground">{labelFor(s.characterId)} · {new Date(s.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
+                  <p className="text-sm text-muted-foreground">{labelFor(s.characterId)}{multi ? ` · ${screenName(s.screenId)}` : ""} · {new Date(s.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
                 </div>
                 <div className="col-span-2 flex gap-2">
                   {s.firstName && (
@@ -219,6 +238,23 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
     <label className="flex min-h-16 items-center justify-between gap-4 rounded-2xl bg-muted p-4">
       <span><span className="block font-display text-xl">{label}</span><span className="text-sm text-muted-foreground">{hint}</span></span>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={label} className="scale-125" />
+    </label>
+  );
+}
+
+function MinutesField({ value, onSave }: { value: number; onSave: (v: number) => void }) {
+  const [v, setV] = useState(String(value));
+  useEffect(() => setV(String(value)), [value]);
+  const n = Number(v);
+  const valid = Number.isInteger(n) && n >= 1 && n <= 600;
+  const label = "Minutes each character stays on the TV";
+  return (
+    <label className="flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted p-4">
+      <span className="font-display text-xl">{label}</span>
+      <span className="flex gap-2">
+        <Input type="number" min={1} max={600} value={v} onChange={(e) => setV(e.target.value)} className="h-12 w-28 bg-card text-lg" aria-label={label} />
+        <Button size="lg" className="min-h-12" disabled={!valid || n === value} onClick={() => onSave(n)}>Save</Button>
+      </span>
     </label>
   );
 }

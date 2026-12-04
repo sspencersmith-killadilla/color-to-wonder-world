@@ -91,3 +91,11 @@ describe("background removal", () => {
     expect(alpha(removeBackground(page(), 50), 1, 1)).toBe(0);
   });
 });
+
+import { lifetimeCutoff } from "@/lib/world.server";
+describe("character time limit", () => {
+  it("keeps characters approved within the last 5 minutes", () => {
+    const now = Date.parse("2026-12-04T12:00:00Z");
+    expect(lifetimeCutoff(5, now)).toBe("2026-12-04T11:55:00.000Z");
+  });
+});

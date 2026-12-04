@@ -49,7 +49,7 @@ async function fileToBackdrop(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function ContentStudio({ pin, theme, onTheme }: { pin: string; theme: string; onTheme: (id: string) => void }) {
+export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: string; theme: string; onTheme: (id: string) => void; screenLabel?: string | undefined }) {
   const qc = useQueryClient();
   const { characters, worlds, characterWorlds } = useCatalog();
   const custom = characters.filter((c) => c.custom);
@@ -135,7 +135,7 @@ export function ContentStudio({ pin, theme, onTheme }: { pin: string; theme: str
   return (
     <>
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
-        <h2 className="text-2xl font-bold">World theme</h2>
+        <h2 className="text-2xl font-bold">World theme{screenLabel ? ` — ${screenLabel}` : ""}</h2>
         <p className="mt-1 text-muted-foreground">Changes the scenery on the TV right away. Every character still fits.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {THEMES.map((t) => {

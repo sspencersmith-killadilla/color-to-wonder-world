@@ -85,6 +85,7 @@ export type Database = {
           id: string
           image_path: string
           name_hidden: boolean
+          screen_id: string
           status: string
         }
         ComputedFields: never
@@ -96,6 +97,7 @@ export type Database = {
           id?: string
           image_path: string
           name_hidden?: boolean
+          screen_id?: string
           status?: string
         }
         Update: {
@@ -106,13 +108,43 @@ export type Database = {
           id?: string
           image_path?: string
           name_hidden?: boolean
+          screen_id?: string
           status?: string
+        }
+        Relationships: []
+      }
+      screens: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          label: string
+          show_samples: boolean
+          theme: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id: string
+          label: string
+          show_samples?: boolean
+          theme?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          label?: string
+          show_samples?: boolean
+          theme?: string
         }
         Relationships: []
       }
       world_settings: {
         Row: {
           approval_mode: boolean
+          character_minutes: number
           character_worlds: NonNullable<Json>
           cleanup_time: string
           id: number
@@ -128,6 +160,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approval_mode?: boolean
+          character_minutes?: number
           character_worlds?: NonNullable<Json>
           cleanup_time?: string
           id?: number
@@ -142,6 +175,7 @@ export type Database = {
         }
         Update: {
           approval_mode?: boolean
+          character_minutes?: number
           character_worlds?: NonNullable<Json>
           cleanup_time?: string
           id?: number

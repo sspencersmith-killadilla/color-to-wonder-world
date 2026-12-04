@@ -5,10 +5,10 @@ import { CHARACTERS, mergeCatalog } from "@/lib/characters/registry";
 import { allowedInWorld, type CharacterWorlds } from "@/lib/world-rules";
 import { getCatalog } from "@/lib/world.functions";
 
-/** All characters (built-ins instantly, staff-added once loaded) and those allowed in the current world. */
-export function useCatalog() {
+/** For one screen (default main): all characters (built-ins instantly, staff-added once loaded) and those allowed in the current world. */
+export function useCatalog(screen?: string) {
   const fetcher = useServerFn(getCatalog);
-  const q = useQuery({ queryKey: ["catalog"], queryFn: () => fetcher(), staleTime: 30_000 });
+  const q = useQuery({ queryKey: ["catalog", screen ?? "main"], queryFn: () => fetcher({ data: { screen } }), staleTime: 30_000 });
   const characters = useMemo(() => (q.data ? mergeCatalog(q.data.custom) : CHARACTERS), [q.data]);
   const characterWorlds: CharacterWorlds = q.data?.characterWorlds ?? {};
   const theme = q.data?.theme;
