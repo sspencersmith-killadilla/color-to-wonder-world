@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download, Printer, Tv } from "lucide-react";
 import { PageShell } from "@/components/site/PageShell";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { demoSvg, ZONE_LABELS, type CharacterDef } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { sheetSvg } from "@/lib/characters/sheet";
+import { sheetScanUrl } from "@/lib/sheet-links";
 import { canvasToBase64Png, downloadCanvas, svgToCanvas } from "@/lib/svg-raster";
 import { submitScan } from "@/lib/world.functions";
 
@@ -29,6 +30,8 @@ export const Route = createFileRoute("/templates")({
 
 function Templates() {
   const [printing, setPrinting] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<string | null>(null);
+  useEffect(() => setOrigin(window.location.origin), []);
   const { screen } = Route.useSearch();
   const { available: characters } = useCatalog(screen);
   const submit = useServerFn(submitScan);
@@ -46,7 +49,8 @@ function Templates() {
     requestAnimationFrame(() => { window.print(); setPrinting(null); });
   };
   const download = async (def: CharacterDef) => {
-    const c = await svgToCanvas(sheetSvg(def), 1700, 2200, "#ffffff");
+    if (!origin) return;
+    const c = await svgToCanvas(sheetSvg(def, undefined, sheetScanUrl(origin, def.id, screen)), 1700, 2200, "#ffffff");
     downloadCanvas(c, `storyworld-${def.id}.png`);
   };
 
@@ -61,15 +65,15 @@ function Templates() {
           <article key={def.id} className="flex flex-col gap-4 rounded-[1.75rem] bg-card p-4 shadow-pop print:shadow-none">
             <div
               className={`aspect-[8.5/11] overflow-hidden rounded-xl border border-border bg-card ${printing === def.id ? "print-target" : ""}`}
-              dangerouslySetInnerHTML={{ __html: sheetSvg(def) }}
+              dangerouslySetInnerHTML={{ __html: sheetSvg(def, undefined, origin ? sheetScanUrl(origin, def.id, screen) : undefined) }}
             />
             <div className="flex items-center justify-between gap-2 print:hidden">
               <h2 className="text-2xl font-semibold">{def.emoji} {def.label}</h2>
               <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">{ZONE_LABELS[def.zone]}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 print:hidden">
-              <Button size="lg" className="min-h-12" onClick={() => print(def.id)}><Printer /> Print Sheet</Button>
-              <Button size="lg" variant="outline" className="min-h-12" onClick={() => void download(def)}><Download /> Download PNG</Button>
+              <Button size="lg" className="min-h-12" disabled={!origin} onClick={() => print(def.id)}><Printer /> Print Sheet</Button>
+              <Button size="lg" variant="outline" className="min-h-12" disabled={!origin} onClick={() => void download(def)}><Download /> Download PNG</Button>
               <Button
                 size="lg" variant="secondary" className="col-span-2 min-h-12"
                 disabled={test.isPending} onClick={() => test.mutate(def)}

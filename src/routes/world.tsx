@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
 import { Maximize } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { WorldEngine } from "@/components/world/engine";
@@ -30,7 +29,6 @@ export const Route = createFileRoute("/world")({
 });
 
 const WORLD_KEY = ["world"] as const;
-const CORNERS = ["bottom-3 right-3", "bottom-3 left-3", "top-3 right-3", "top-3 left-3"];
 
 function WorldPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -39,8 +37,6 @@ function WorldPage() {
   const firstLoad = useRef(true);
   const [started, setStarted] = useState(false);
   const [online, setOnline] = useState(true);
-  const [qr, setQr] = useState<string | null>(null);
-  const [corner, setCorner] = useState(0);
   const [tick, setTick] = useState(0);
   const queryClient = useQueryClient();
   const { screen } = Route.useSearch();
@@ -168,13 +164,6 @@ function WorldPage() {
     return () => { clearTimeout(timer); window.removeEventListener("online", onOnline); void supabase.removeChannel(channel); };
   }, [queryClient]);
 
-  // QR code to /scan; move it between corners to avoid burn-in
-  useEffect(() => {
-    void QRCode.toDataURL(`${window.location.origin}/scan${screen ? `?screen=${encodeURIComponent(screen)}` : ""}`, { margin: 1, width: 220, color: { dark: "#24324a", light: "#ffffff" } }).then(setQr);
-    const iv = setInterval(() => setCorner((c) => (c + 1) % CORNERS.length), 20 * 60_000);
-    return () => clearInterval(iv);
-  }, [screen]);
-
   // nightly reload at the configured local time
   const reloadTime = world.data?.reloadTime ?? "03:00";
   useEffect(() => {
@@ -213,12 +202,6 @@ function WorldPage() {
         onPointerDown={(e) => engineRef.current?.tap(e.clientX, e.clientY)}
         aria-label="Live animated world"
       />
-      {qr && (
-        <div className={`absolute ${CORNERS[corner]} flex items-center gap-2 rounded-2xl bg-card/85 p-2 pr-3 shadow-lg transition-all duration-1000`}>
-          <img src={qr} alt="Scan to add your drawing" className="size-20 rounded-lg" />
-          <span className="max-w-24 font-display text-sm leading-tight text-foreground">Scan to add your drawing!</span>
-        </div>
-      )}
       <span
         role="status"
         aria-label={healthy ? "Connected" : "Reconnecting"}

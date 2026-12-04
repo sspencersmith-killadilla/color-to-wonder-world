@@ -18,9 +18,10 @@ import { svgToCanvas } from "@/lib/svg-raster";
 import { checkName, NAME_MAX } from "@/lib/name-filter";
 import { canvasToBase64Png } from "@/lib/svg-raster";
 import { submitScan } from "@/lib/world.functions";
+import { scanSearch } from "@/lib/sheet-links";
 
 export const Route = createFileRoute("/scan")({
-  validateSearch: (s: Record<string, unknown>): { screen?: string } => (typeof s["screen"] === "string" ? { screen: s["screen"] } : {}),
+  validateSearch: scanSearch,
   head: () => ({
     meta: [
       { title: "Scan Your Drawing — StoryWorld Live" },
@@ -99,8 +100,14 @@ function ScanPage() {
   const cutout = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const submit = useServerFn(submitScan);
-  const { screen } = Route.useSearch();
-  const { available: characters } = useCatalog(screen);
+  const { screen, character } = Route.useSearch();
+  const { available: characters, query: catalogQuery } = useCatalog(screen);
+  const appliedSheet = useRef(false);
+  useEffect(() => {
+    if (appliedSheet.current || !catalogQuery.isSuccess) return;
+    appliedSheet.current = true;
+    if (character && characters.some((c) => c.id === character)) setCharacterId(character);
+  }, [character, characters, catalogQuery.isSuccess]);
   const def = characterId ? characters.find((c) => c.id === characterId) : undefined;
   const nameCheck = checkName(name);
 
@@ -120,7 +127,7 @@ function ScanPage() {
   }, [step, reset]);
 
   const onFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || !def) return;
     setLoadError(null);
     try {
       setSource(await loadToCanvas(file));
@@ -220,13 +227,13 @@ function ScanPage() {
             ))}
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-secondary px-6 font-display text-2xl font-semibold text-secondary-foreground shadow-pop ${!characterId ? "pointer-events-none opacity-40" : ""}`}>
+            <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-secondary px-6 font-display text-2xl font-semibold text-secondary-foreground shadow-pop ${!def ? "pointer-events-none opacity-40" : ""}`}>
               <Camera className="size-8" /> Take a Photo
-              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={!characterId} onChange={(e) => void onFile(e.target.files?.[0])} />
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={!def} onChange={(e) => void onFile(e.target.files?.[0])} />
             </label>
-            <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-primary bg-card px-6 font-display text-2xl font-semibold text-primary ${!characterId ? "pointer-events-none opacity-40" : ""}`}>
+            <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-primary bg-card px-6 font-display text-2xl font-semibold text-primary ${!def ? "pointer-events-none opacity-40" : ""}`}>
               <ImageUp className="size-8" /> Upload a Photo
-              <input type="file" accept="image/*" className="sr-only" disabled={!characterId} onChange={(e) => void onFile(e.target.files?.[0])} />
+              <input type="file" accept="image/*" className="sr-only" disabled={!def} onChange={(e) => void onFile(e.target.files?.[0])} />
             </label>
           </div>
           {!characterId && <p className="mt-3 text-center text-muted-foreground">Tap your character first.</p>}

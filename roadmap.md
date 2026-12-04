@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Move scan QR codes onto printed/downloaded sheets, preselect character and screen, and remove TV QR
+- [x] Verify sheet QR links and update printed-sheet instructions
 - [x] Add editable uploaded-world area presets and visual markers
 - [x] Apply area filtering and movement boundaries on TV, scanner, and sheets
 - [x] Test staff world editing and update the manual

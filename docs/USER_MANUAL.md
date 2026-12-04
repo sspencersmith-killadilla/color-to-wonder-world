@@ -70,7 +70,7 @@ Staff can add more sheets and background worlds without changing the software.
 5. On a staff device, open `/staff` and enter the staff PIN.
 6. Print sheets from `/templates`.
 
-The small QR code on the TV opens the scanner for that TV. Families can use it on their own phones.
+Each coloring sheet has a QR code above the drawing frame. Families scan it with their own phone to open the scanner with that character and destination screen selected. There is no scanner QR on the TV.
 
 ### Browser notes
 
@@ -114,7 +114,7 @@ Complete this test before opening the activity to families.
 11. **Check deletion:** Use **Clear the world** only when ready. Confirm that every drawing disappears and all keepsake test links expire.
 12. **Restore demos if wanted:** Turn **Demo characters** back on for each screen.
 
-**Test on the TV always sends to the Main screen.** To test an additional screen, use that screen's TV QR code or scanner link.
+**Test on the TV sends to the screen selected in the Coloring Sheets address.** Use `/templates?screen=SCREEN_ID` for another room; plain `/templates` uses Main.
 
 ## 5. Daily opening checklist
 
@@ -146,6 +146,8 @@ The world is designed to recover after a network interruption and reload itself 
    - Keep all four corner brackets visible.
 5. To print elsewhere, tap **Download PNG** and print the downloaded image.
 
+For a particular room, use **Print sheets** on its Staff screen card, or open `/templates?screen=SCREEN_ID` before printing. The QR code in both printed sheets and downloaded PNGs selects that room and character. Open the sheets page using the address families can reach, not `localhost`. Reprint sheets if the site address or destination screen changes. Keep the QR uncovered and outside the four scan brackets.
+
 ### Coloring guidance for best results
 
 - Use crayons, colored pencils, or markers with clear, solid color.
@@ -161,8 +163,8 @@ Only sheets available in the currently selected world appear on the scanner and 
 
 ### Step 1: Pick and capture
 
-1. Open `/scan`, preferably through the QR code on the intended TV.
-2. Tap the character that was colored.
+1. Open `/scan`, preferably through the QR code on the coloring sheet printed for the intended room.
+2. The sheet's character is already selected. If using the library tablet directly, tap the character that was colored.
 3. Tap **Take a Photo** or **Upload a Photo**.
 4. Lay the sheet flat and square to the camera.
 5. Fill most of the picture with the sheet while keeping all four black corners visible.
@@ -283,7 +285,7 @@ These are selected in **Screens**:
 - Screen name
 - World theme
 - Demo characters on/off
-- TV link and scanner QR destination
+- TV link and scanner destination
 
 ### Reading the counters
 
@@ -309,7 +311,7 @@ The Main screen cannot be removed. Other screens can be removed from their card 
 
 ### Send a drawing to a particular screen
 
-The simplest and safest method is to scan the QR code shown on that screen's TV. It opens a scanner linked to that screen.
+The simplest and safest method is to print sheets from `/templates?screen=SCREEN_ID` for that room and scan the QR on the sheet. It opens a scanner linked to that screen with the printed character selected.
 
 Alternatively, use the screen's scanner link:
 
@@ -474,7 +476,7 @@ Use **Clear the world**. This is the only staff action that clears all screens, 
 | Symptom                               | What to check                                                                                                    |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Drawing is waiting and not on the TV  | Approval mode may be on. Approve it in the staff queue.                                                          |
-| Drawing appeared on the wrong TV      | Plain `/scan` uses Main. Next time, scan the QR code on the intended TV.                                         |
+| Drawing appeared on the wrong TV      | Plain `/scan` uses Main. Use the QR on a sheet printed for the intended room, or that screen's scanner link. |
 | Drawing disappeared early             | Check the character minute limit and per-area cap. A new character in the same area may have bumped it.          |
 | Drawing is not offered in the scanner | Check its world availability under **Which characters appear in each world**.                                    |
 | World changed on the wrong TV         | Select the correct screen in **Screens**, confirm **Editing**, then change the theme.                            |
@@ -483,7 +485,7 @@ Use **Clear the world**. This is the only staff action that clears all screens, 
 | TV has a green dot but no new drawing | Check approval, destination, world availability, time limit, and area cap. Refresh the TV if necessary.          |
 | TV sleeps                             | Tap **Start display** again, then disable device sleep and check power settings.                                 |
 | Sound is off                          | Enable **TV sound** on Staff, then tap **Start display** again on the TV so the browser can unlock audio.        |
-| QR opens an unreachable address       | Open the TV through the address families should use, not `localhost` or an address available only to the server. |
+| QR opens an unreachable address       | Open Coloring Sheets through the address families can reach, not `localhost`, then reprint the sheets. |
 
 ### Keepsake problems
 
@@ -514,7 +516,7 @@ Use **Clear the world**. This is the only staff action that clears all screens, 
 
 ### During the day
 
-- Use the TV QR code to send a drawing to that TV.
+- Use the coloring sheet's QR code to send a drawing to its assigned TV.
 - Align the four dots to the black corner brackets.
 - Increase Paper Cleanup for leftover paper; decrease it for lost faint color.
 - Approve appropriate drawings.

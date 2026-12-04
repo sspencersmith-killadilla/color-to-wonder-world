@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, Monitor, Plus, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Monitor, Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -10,7 +10,7 @@ import { addScreen, removeScreen, updateScreen } from "@/lib/world.functions";
 
 export type StaffScreen = { id: string; label: string; theme: string; showSamples: boolean };
 
-/** Each TV opens /world?screen=<id>; its QR code sends scans back to that same screen. */
+/** Each TV and its printed sheets use the same screen id. */
 export function ScreensPanel({ pin, screens, selected, onSelect, worldLabel, counts }: {
   pin: string; screens: StaffScreen[]; selected: string; onSelect: (id: string) => void;
   worldLabel: (id: string) => string; counts: Record<string, number>;
@@ -41,7 +41,7 @@ export function ScreensPanel({ pin, screens, selected, onSelect, worldLabel, cou
   return (
     <section className="rounded-[2rem] bg-card p-6 shadow-pop">
       <h2 className="text-2xl font-bold">Screens</h2>
-      <p className="mt-1 text-muted-foreground">Run as many TVs as you like. Each has its own world, and drawings scanned from its QR code appear only on that screen.</p>
+      <p className="mt-1 text-muted-foreground">Each TV has its own world. Print sheets for the room so their QR codes send drawings to that screen.</p>
       <ul className="mt-4 grid gap-3 md:grid-cols-2">
         {screens.map((s) => {
           const on = s.id === selected;
@@ -62,6 +62,9 @@ export function ScreensPanel({ pin, screens, selected, onSelect, worldLabel, cou
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="lg" className="min-h-12">
                   <a href={link(s.id)} target="_blank" rel="noreferrer"><ExternalLink /> Open TV</a>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="min-h-12">
+                  <a href={`/templates?screen=${encodeURIComponent(s.id)}`} target="_blank" rel="noreferrer"><Printer /> Print sheets</a>
                 </Button>
                 <Button variant="outline" size="lg" className="min-h-12" onClick={() => void navigator.clipboard?.writeText(link(s.id)).then(() => toast.success("Link copied"))}><Copy /> Copy link</Button>
                 {s.id !== "main" && (

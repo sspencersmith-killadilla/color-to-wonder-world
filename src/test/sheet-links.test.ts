@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { scanSearch, sheetScanUrl } from "@/lib/sheet-links";
+
+describe("Printed sheet scanner links", () => {
+  it("selects the printed character", () => {
+    const url = new URL(sheetScanUrl("https://library.example.org", "dragon"));
+    expect(scanSearch(Object.fromEntries(url.searchParams)).character).toBe("dragon");
+  });
+  it("targets the screen the sheets were printed for", () => {
+    const url = new URL(sheetScanUrl("https://library.example.org", "fish", "story-room"));
+    expect(scanSearch(Object.fromEntries(url.searchParams)).screen).toBe("story-room");
+  });
+  it("defaults to Main", () => {
+    expect(new URL(sheetScanUrl("https://library.example.org", "fish")).searchParams.get("screen")).toBe("main");
+  });
+  it("keeps self-hosted sheets on their own site", () => {
+    expect(new URL(sheetScanUrl("https://city.example.org/templates", "fish")).origin).toBe("https://city.example.org");
+  });
+  it("ignores non-string scanner parameters", () => {
+    expect(scanSearch({ screen: 1, character: ["dragon"] })).toEqual({});
+  });
+});

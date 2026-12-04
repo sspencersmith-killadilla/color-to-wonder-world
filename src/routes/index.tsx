@@ -20,7 +20,7 @@ export const Route = createFileRoute("/")({
 
 const STEPS = [
   { icon: Printer, title: "Color a sheet", text: "Pick up a printed coloring sheet in the children's area, or print one at home.", to: "/templates" as const, cta: "See the sheets" },
-  { icon: Camera, title: "Scan it", text: "Hold the sheet up to the library tablet, or scan the QR code on the TV with your own phone.", to: "/scan" as const, cta: "Open the scanner" },
+  { icon: Camera, title: "Scan it", text: "Hold the sheet up to the library tablet, or scan the QR code on your coloring sheet with your own phone.", to: "/scan" as const, cta: "Open the scanner" },
   { icon: Tv, title: "Watch it come alive", text: "Your character swims, flies, marches or soars across the big screen with everyone else's.", to: "/world" as const, cta: "Watch the world" },
 ];
 

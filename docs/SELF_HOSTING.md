@@ -389,24 +389,24 @@ Use `bun run test` for the automated tests and `bun run build` with the producti
 
 ### 7.1 Use an address every device can reach
 
-QR codes are generated from the address in the TV browser. If the TV opens:
+Sheet QR codes are generated from the address in the browser used to print or download coloring sheets. If staff open:
 
 ```text
-http://localhost:8080/world
+http://localhost:8080/templates
 ```
 
-its QR code will also contain `localhost`, which means the phone itself—not the library server. The QR code will not work for families.
+the sheet's QR code will also contain `localhost`, which means the phone itself—not the library server. The QR code will not work for families.
 
-Instead, open the TV through a stable address such as:
+Instead, open Coloring Sheets through a stable address such as:
 
 ```text
-https://storyworld.library.example.org/world
+https://storyworld.library.example.org/templates?screen=main
 ```
 
 or, for a controlled local network:
 
 ```text
-http://192.168.1.50:8080/world
+http://192.168.1.50:8080/templates?screen=main
 ```
 
 Use a DNS name or reserved address so the QR destination does not change unexpectedly.
@@ -440,7 +440,7 @@ Internet or library LAN
 
 Configure the reverse proxy to pass the original Host and forwarding headers and to support normal streaming HTTP responses. Realtime WebSocket connections go to `SUPABASE_URL`, so a self-hosted backend gateway must also proxy WebSockets correctly.
 
-After enabling HTTPS, update `SUPABASE_URL` if the backend address changes, rebuild the app, and reopen each TV through its HTTPS URL so its QR codes update.
+After enabling HTTPS, update `SUPABASE_URL` if the backend address changes, rebuild the app, and reprint sheets from the HTTPS Coloring Sheets address so their QR codes update.
 
 ### 7.4 Firewall guidance
 
@@ -472,14 +472,14 @@ For each screen:
 1. Use its staff-card **Open TV** link.
 2. Tap **Start display**.
 3. Confirm that the scene fills the display.
-4. Confirm that its QR code opens the scanner for that same screen.
+4. Print from `/templates?screen=SCREEN_ID` and confirm the sheet's QR opens the scanner for that same screen and character. The TV has no scanner QR.
 5. Confirm that the small connection dot becomes green.
 6. Turn demo characters on or off as desired.
 
 ### 8.3 End-to-end test
 
 1. Print a built-in sheet.
-2. Color part of it and scan it through the intended TV's QR code.
+2. Color part of it and scan the QR on the sheet printed for the intended screen.
 3. Verify that the original photo is not uploaded by inspecting the browser's network requests if your policy requires technical confirmation.
 4. Confirm that the cleaned character reaches the approval queue or TV.
 5. Approve it if needed.
@@ -663,7 +663,7 @@ Do not assume a code rollback can undo a database migration. Restore a compatibl
 6. Create a new `.env` from `self-host/.env.example` and fill in secrets from the library's password manager.
 7. Start the app and cleanup service.
 8. Update DNS if the server address changed.
-9. Reopen every TV through the correct public URL so QR codes regenerate.
+9. Reopen every TV through the correct public URL and reprint sheets if the public address changed.
 10. Run the complete acceptance test before admitting submissions.
 
 ### 11.5 Credential rotation
@@ -781,7 +781,7 @@ The scanner retains its completed cutout for retry while the launch page remains
 
 ### All TVs show the same submissions
 
-Check the URL on each TV. Additional screens must use their own `/world?screen=...` link. Scanners must use the QR code from that same screen. Plain `/world` and `/scan` use Main.
+Check the URL on each TV. Additional screens must use their own `/world?screen=...` link. Print sheets from `/templates?screen=...` for that same screen; families use the sheet's QR code. Plain `/world`, `/templates`, and `/scan` use Main.
 
 ### Wrong world changed
 
@@ -800,9 +800,9 @@ On Staff, select the intended screen in **Screens** and confirm its **Editing** 
 
 The Bearer secret is missing or does not match either the current or previous accepted secret. Correct the scheduler or app environment. Do not disable endpoint authentication.
 
-### QR code works on the TV but not on phones
+### Sheet QR code does not work on phones
 
-The TV was likely opened through `localhost`, a private hostname, or a guest-Wi-Fi-inaccessible address. Reopen the TV using the URL families can reach and scan the newly generated code.
+The sheets were likely printed through `localhost`, a private hostname, or a guest-Wi-Fi-inaccessible address. Reopen Coloring Sheets using the URL families can reach and reprint the sheets with newly generated codes.
 
 ### Storage images fail but database rows exist
 
