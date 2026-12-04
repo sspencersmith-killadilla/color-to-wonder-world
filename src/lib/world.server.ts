@@ -68,7 +68,9 @@ export async function getScreen(id: string | undefined) {
   return all.find((s) => s.id === id) ?? all.find((s) => s.id === "main") ?? { id: "main", label: "Main screen", theme: "storybook", showSamples: true };
 }
 
+/** minutes 0 = no time limit. */
 export function lifetimeCutoff(minutes: number, now = Date.now()) {
+  if (minutes <= 0) return "1970-01-01T00:00:00.000Z";
   return new Date(now - minutes * 60_000).toISOString();
 }
 

@@ -11,7 +11,7 @@ import { CHARACTERS, SAMPLE_CAST, demoSvg } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { svgToCanvas } from "@/lib/svg-raster";
 import { getWorld, getWorldImage } from "@/lib/world.functions";
-import { allowedInWorld } from "@/lib/world-rules";
+import { allowedInWorld, charactersOnScreen } from "@/lib/world-rules";
 
 export const Route = createFileRoute("/world")({
   head: () => ({
@@ -108,9 +108,10 @@ function WorldPage() {
     const engine = engineRef.current; const data = world.data;
     if (!engine || !data || catalog.query.isPending) return;
     engine.soundOn = data.soundOn;
-    const lifeMs = data.characterMinutes * 60_000;
-    const now = Date.now();
-    const visible = data.characters.filter((c) => allowed(c.characterId) && (!c.approvedAt || new Date(c.approvedAt).getTime() + lifeMs > now));
+    const visible = charactersOnScreen(data.characters.filter((c) => allowed(c.characterId)), {
+      minutes: data.characterMinutes, zoneLimit: data.zoneLimit,
+      zoneOf: (c) => catalog.characters.find((d) => d.id === c.characterId)?.zone,
+    });
     const ids = new Set(visible.map((c) => c.id));
     for (const id of engine.patronIds()) if (!ids.has(id)) { engine.remove(id); known.current.delete(id); }
     for (const id of [...known.current.keys()]) if (!ids.has(id)) known.current.delete(id);

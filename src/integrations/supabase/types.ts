@@ -156,6 +156,7 @@ export type Database = {
           sound_on: boolean
           theme: string
           timezone: string
+          zone_limit: number
         }
         ComputedFields: never
         Insert: {
@@ -172,6 +173,7 @@ export type Database = {
           sound_on?: boolean
           theme?: string
           timezone?: string
+          zone_limit?: number
         }
         Update: {
           approval_mode?: boolean
@@ -187,6 +189,7 @@ export type Database = {
           sound_on?: boolean
           theme?: string
           timezone?: string
+          zone_limit?: number
         }
         Relationships: []
       }

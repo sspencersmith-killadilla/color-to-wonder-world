@@ -41,7 +41,7 @@ export const getWorld = createServerFn({ method: "GET" })
   const [settings, screen] = await Promise.all([getSettings(), getScreen(input.screen)]);
   const { data, error } = await (await admin())
     .from("scans").select("id,character_id,first_name,name_hidden,image_path,approved_at")
-    .eq("status", "approved").eq("screen_id", screen.id).gte("approved_at", lifetimeCutoff(settings.character_minutes)).order("approved_at", { ascending: false }).limit(35);
+    .eq("status", "approved").eq("screen_id", screen.id).gte("approved_at", lifetimeCutoff(settings.character_minutes)).order("approved_at", { ascending: false }).limit(120);
   if (error) throw new Error(error.message);
   const urls = await signUrls(data.map((r) => r.image_path));
   return {
@@ -50,6 +50,7 @@ export const getWorld = createServerFn({ method: "GET" })
     theme: screen.theme,
     screenId: screen.id,
     characterMinutes: settings.character_minutes,
+    zoneLimit: settings.zone_limit,
     reloadTime: settings.reload_time,
     characters: data.reverse().map((r) => ({
       id: r.id,
@@ -83,7 +84,7 @@ export const getStaffData = createServerFn({ method: "POST" })
     return {
       settings: {
         approvalMode: settings.approval_mode, soundOn: settings.sound_on, reloadTime: settings.reload_time,
-        cleanupTime: settings.cleanup_time, timezone: settings.timezone, characterMinutes: settings.character_minutes,
+        cleanupTime: settings.cleanup_time, timezone: settings.timezone, characterMinutes: settings.character_minutes, zoneLimit: settings.zone_limit,
       },
       screens,
       scansToday: settings.scans_today_date === today ? settings.scans_today : 0,
@@ -125,7 +126,8 @@ export const updateSettings = createServerFn({ method: "POST" })
     pinSchema.extend({
       approvalMode: z.boolean().optional(),
       soundOn: z.boolean().optional(),
-      characterMinutes: z.number().int().min(1).max(600).optional(),
+      characterMinutes: z.number().int().min(0).max(600).optional(),
+      zoneLimit: z.number().int().min(0).max(30).optional(),
       reloadTime: hm.optional(),
       cleanupTime: hm.optional(),
       timezone: z.string().min(1).max(64).optional(),
@@ -133,10 +135,11 @@ export const updateSettings = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await requireStaff(data.pin);
-    const patch: { approval_mode?: boolean; sound_on?: boolean; character_minutes?: number; reload_time?: string; cleanup_time?: string; timezone?: string } = {};
+    const patch: { approval_mode?: boolean; sound_on?: boolean; character_minutes?: number; zone_limit?: number; reload_time?: string; cleanup_time?: string; timezone?: string } = {};
     if (data.approvalMode !== undefined) patch.approval_mode = data.approvalMode;
     if (data.soundOn !== undefined) patch.sound_on = data.soundOn;
     if (data.characterMinutes !== undefined) patch.character_minutes = data.characterMinutes;
+    if (data.zoneLimit !== undefined) patch.zone_limit = data.zoneLimit;
     if (data.reloadTime) patch.reload_time = data.reloadTime;
     if (data.cleanupTime) patch.cleanup_time = data.cleanupTime;
     if (data.timezone) patch.timezone = data.timezone;

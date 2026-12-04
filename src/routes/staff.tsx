@@ -97,7 +97,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
     onError: () => toast.error("That didn't work. Please try again."),
   });
   const settings = useMutation({
-    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; characterMinutes?: number; reloadTime?: string; cleanupTime?: string; timezone?: string }) =>
+    mutationFn: (v: { approvalMode?: boolean; soundOn?: boolean; characterMinutes?: number; zoneLimit?: number; reloadTime?: string; cleanupTime?: string; timezone?: string }) =>
       save({ data: { pin, ...v } }),
     onSuccess: () => { toast.success("Saved"); void qc.invalidateQueries({ queryKey: ["staff"] }); },
     onError: () => toast.error("Couldn't save. Please try again."),
@@ -141,7 +141,8 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
           checked={d.settings.approvalMode} onChange={(v) => settings.mutate({ approvalMode: v })}
         />
         <Toggle label="TV sound" hint="Soft chimes when characters arrive." checked={d.settings.soundOn} onChange={(v) => settings.mutate({ soundOn: v })} />
-        <MinutesField value={d.settings.characterMinutes} onSave={(v) => settings.mutate({ characterMinutes: v })} />
+        <NumberField label="Minutes each character stays on the TV" hint="0 = stay until the nightly cleanup" max={600} value={d.settings.characterMinutes} onSave={(v) => settings.mutate({ characterMinutes: v })} />
+        <NumberField label="Most characters per area (sky, ocean…)" hint="A new one bumps the oldest. 0 = no limit" max={30} value={d.settings.zoneLimit} onSave={(v) => settings.mutate({ zoneLimit: v })} />
         <TimeField label="Nightly TV reload" value={d.settings.reloadTime} onSave={(v) => settings.mutate({ reloadTime: v })} />
         <TimeField label="Delete all scans each night at" value={d.settings.cleanupTime} onSave={(v) => settings.mutate({ cleanupTime: v })} />
         <div className="md:col-span-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -242,17 +243,16 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
   );
 }
 
-function MinutesField({ value, onSave }: { value: number; onSave: (v: number) => void }) {
+function NumberField({ label, hint, max, value, onSave }: { label: string; hint: string; max: number; value: number; onSave: (v: number) => void }) {
   const [v, setV] = useState(String(value));
   useEffect(() => setV(String(value)), [value]);
   const n = Number(v);
-  const valid = Number.isInteger(n) && n >= 1 && n <= 600;
-  const label = "Minutes each character stays on the TV";
+  const valid = v !== "" && Number.isInteger(n) && n >= 0 && n <= max;
   return (
     <label className="flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted p-4">
-      <span className="font-display text-xl">{label}</span>
+      <span><span className="block font-display text-xl">{label}</span><span className="block text-sm text-muted-foreground">{hint}</span></span>
       <span className="flex gap-2">
-        <Input type="number" min={1} max={600} value={v} onChange={(e) => setV(e.target.value)} className="h-12 w-28 bg-card text-lg" aria-label={label} />
+        <Input type="number" min={0} max={max} value={v} onChange={(e) => setV(e.target.value)} className="h-12 w-28 bg-card text-lg" aria-label={label} />
         <Button size="lg" className="min-h-12" disabled={!valid || n === value} onClick={() => onSave(n)}>Save</Button>
       </span>
     </label>

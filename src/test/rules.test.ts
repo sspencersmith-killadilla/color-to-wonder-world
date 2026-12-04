@@ -99,3 +99,24 @@ describe("character time limit", () => {
     expect(lifetimeCutoff(5, now)).toBe("2026-12-04T11:55:00.000Z");
   });
 });
+
+import { charactersOnScreen } from "@/lib/world-rules";
+describe("charactersOnScreen", () => {
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  const at = (m: number) => new Date(now - m * 60_000).toISOString();
+  const sky = Array.from({ length: 11 }, (_, i) => ({ id: `s${i}`, zone: "sky", approvedAt: at(11 - i) }));
+  const zoneOf = (c: { zone: string }) => c.zone;
+  it("11th sky character bumps the first when the limit is 10", () => {
+    const r = charactersOnScreen(sky, { minutes: 0, zoneLimit: 10, zoneOf, now });
+    expect(r).toHaveLength(10);
+    expect(r.map((c) => c.id)).not.toContain("s0");
+  });
+  it("limit counts each area separately", () => {
+    const r = charactersOnScreen([...sky, { id: "o", zone: "ocean", approvedAt: at(30) }], { minutes: 0, zoneLimit: 10, zoneOf, now });
+    expect(r.map((c) => c.id)).toContain("o");
+  });
+  it("0 minutes means no time limit; 5 minutes drops older ones", () => {
+    expect(charactersOnScreen(sky, { minutes: 0, zoneLimit: 0, zoneOf, now })).toHaveLength(11);
+    expect(charactersOnScreen(sky, { minutes: 5, zoneLimit: 0, zoneOf, now }).map((c) => c.id)).toEqual(["s7", "s8", "s9", "s10"]);
+  });
+});
