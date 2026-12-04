@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Add a complete in-repo staff and patron user manual
+- [x] Add standalone self-hosting, maintenance, and recovery instructions
+- [x] Link the documentation set from the project README
 - [x] Staff-uploaded background worlds
 - [x] Limit characters to certain worlds (TV, scanner, sheets)
 - [x] Polished, trustworthy home page
