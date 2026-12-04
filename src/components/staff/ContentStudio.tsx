@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, ImagePlus, Mountain, Trash2 } from "lucide-react";
+import { Check, ImagePlus, Mountain, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -14,6 +14,8 @@ import { sheetSvg } from "@/lib/characters/sheet";
 import { THEMES } from "@/lib/themes";
 import { addCustomCharacter, addCustomWorld, removeCustomCharacter, removeCustomWorld, setCharacterWorlds } from "@/lib/world.functions";
 import { allowedInWorld } from "@/lib/world-rules";
+import { CLASSIC_AREAS, worldAreasSchema, type WorldAreas } from "@/lib/world-areas";
+import { EditWorldAreas, WorldAreaEditor } from "./WorldAreaEditor";
 
 const MAX_ART_CHARS = 700_000;
 const DEFAULT_MOTION: Record<ZoneId, MotionId> = { space: "rocket", sky: "bird", kingdom: "knight", ocean: "swim" };
@@ -61,8 +63,11 @@ export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: strin
   const [wBase, setWBase] = useState("storybook");
   const [wImage, setWImage] = useState<string | null>(null);
   const [wKey, setWKey] = useState(0);
+  const [wAreas, setWAreas] = useState<WorldAreas>(structuredClone(CLASSIC_AREAS));
+  const [editingWorld, setEditingWorld] = useState<string | null>(null);
+  const editedWorld = worlds.find((w) => w.id === editingWorld);
   const createWorld = useMutation({
-    mutationFn: () => addWorld({ data: { pin, label: wLabel.trim(), baseTheme: wBase, imageData: wImage ?? "" } }),
+    mutationFn: () => addWorld({ data: { pin, label: wLabel.trim(), baseTheme: wBase, imageData: wImage ?? "", areas: wAreas } }),
     onSuccess: () => { toast.success("World added. Tap it above to show it on the TV."); setWLabel(""); setWImage(null); setWKey((k) => k + 1); void qc.invalidateQueries({ queryKey: ["catalog"] }); },
     onError: () => toast.error("Couldn't add that world. Please try a smaller picture."),
   });
@@ -136,7 +141,7 @@ export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: strin
     <>
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">World theme{screenLabel ? ` — ${screenLabel}` : ""}</h2>
-        <p className="mt-1 text-muted-foreground">Changes the scenery on the TV right away. Every character still fits.</p>
+        <p className="mt-1 text-muted-foreground">Changes the scenery on the selected TV.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {THEMES.map((t) => {
             const on = t.id === theme;
@@ -165,6 +170,7 @@ export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: strin
                   </span>
                 </button>
                 <Button variant="outline" size="icon" className="absolute right-1 top-1 size-12 bg-card" aria-label={`Remove ${w.label}`} onClick={() => delWorld.mutate(w.id)}><Trash2 /></Button>
+                <Button variant="outline" className="min-h-12 rounded-none" onClick={() => setEditingWorld(w.id)}><SlidersHorizontal /> Edit areas</Button>
               </div>
             );
           })}
@@ -172,7 +178,7 @@ export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: strin
 
         <div className="mt-6 rounded-2xl border border-border p-4">
           <h3 className="font-display text-xl">Add your own background world</h3>
-          <p className="text-sm text-muted-foreground">Upload a wide landscape picture (a painting or photo). Characters keep their places: space and sky at the top, grounds in the middle, ocean at the bottom.</p>
+          <p className="text-sm text-muted-foreground">Upload a wide landscape painting or photo.</p>
           <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
             <div className="grid content-start gap-3">
               <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-primary/5 p-3 font-display text-lg text-primary">
@@ -191,17 +197,21 @@ export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: strin
                   ))}
                 </div>
               </div>
-              <Button size="lg" className="min-h-14 text-lg" disabled={!wImage || !wLabelOk || createWorld.isPending} onClick={() => createWorld.mutate()}>
-                {createWorld.isPending ? "Adding…" : "Add world"}
-              </Button>
             </div>
             <div className="aspect-video overflow-hidden rounded-xl border border-border bg-muted">
               {wImage ? <img src={wImage} alt="Background preview" className="h-full w-full object-cover" />
                 : <p className="grid h-full place-items-center p-4 text-center text-sm text-muted-foreground">Preview appears here.</p>}
             </div>
           </div>
+          <div className="mt-5">
+            <h3 className="mb-3 font-display text-xl">World areas</h3>
+            <WorldAreaEditor image={wImage} value={wAreas} onChange={setWAreas} />
+            <Button size="lg" className="mt-5 min-h-14 text-lg" disabled={!wImage || !wLabelOk || createWorld.isPending || !worldAreasSchema.safeParse(wAreas).success} onClick={() => createWorld.mutate()}>{createWorld.isPending ? "Adding…" : "Add world"}</Button>
+          </div>
         </div>
       </section>
+
+      {editedWorld && <EditWorldAreas key={editedWorld.id} pin={pin} world={editedWorld} onClose={() => setEditingWorld(null)} />}
 
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">Which characters appear in each world</h2>

@@ -23,17 +23,19 @@ export const Route = createFileRoute("/templates")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { screen?: string } => (typeof s["screen"] === "string" ? { screen: s["screen"] } : {}),
   component: Templates,
 });
 
 function Templates() {
   const [printing, setPrinting] = useState<string | null>(null);
-  const { available: characters } = useCatalog();
+  const { screen } = Route.useSearch();
+  const { available: characters } = useCatalog(screen);
   const submit = useServerFn(submitScan);
   const test = useMutation({
     mutationFn: async (def: CharacterDef) => {
       const canvas = await svgToCanvas(demoSvg(def, Math.floor(Math.random() * 2), 512), 512, 512);
-      return submit({ data: { characterId: def.id, firstName: "", pngBase64: canvasToBase64Png(canvas) } });
+      return submit({ data: { characterId: def.id, firstName: "", ...(screen ? { screenId: screen } : {}), pngBase64: canvasToBase64Png(canvas) } });
     },
     onSuccess: (r) => toast.success(r.approved ? "Sent! Watch the TV." : "Sent! Approve it on the Staff page to see it on the TV."),
     onError: () => toast.error("Couldn't reach the TV just now. Please try again."),

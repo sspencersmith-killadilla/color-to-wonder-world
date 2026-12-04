@@ -12,6 +12,7 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { svgToCanvas } from "@/lib/svg-raster";
 import { getWorld, getWorldImage } from "@/lib/world.functions";
 import { allowedInWorld, charactersOnScreen } from "@/lib/world-rules";
+import { characterArea } from "@/lib/world-areas";
 
 export const Route = createFileRoute("/world")({
   head: () => ({
@@ -64,6 +65,9 @@ function WorldPage() {
   // theme: built-in, or a staff-uploaded picture that borrows a built-in's effects
   const theme = world.data?.theme;
   const custom = catalog.worlds.find((w) => w.id === theme);
+  const areas = custom?.areas ?? null;
+  const areasKey = JSON.stringify(areas);
+  useEffect(() => { engineRef.current?.setAreas(areas); }, [areasKey]);
   const fetchImage = useServerFn(getWorldImage);
   useEffect(() => {
     const engine = engineRef.current; if (!engine || !theme) return;
@@ -82,9 +86,12 @@ function WorldPage() {
 
   // which characters belong in this world
   const cw = catalog.characterWorlds;
-  const allowed = (id: string) => !theme || allowedInWorld(cw, id, theme);
+  const allowed = (id: string) => {
+    const def = catalog.characters.find((c) => c.id === id);
+    return !!def && (!theme || allowedInWorld(cw, id, theme)) && characterArea(def, areas) !== null;
+  };
   const showSamples = world.data?.showSamples ?? true;
-  const allowedKey = theme ? String(showSamples) + "|" + CHARACTERS.filter((c) => allowed(c.id)).map((c) => c.id).join(",") + "|" + JSON.stringify(cw) : "";
+  const allowedKey = theme ? String(showSamples) + "|" + CHARACTERS.filter((c) => allowed(c.id)).map((c) => c.id).join(",") + "|" + JSON.stringify(cw) + "|" + areasKey : "";
 
   // sample cast (only characters allowed in this world)
   useEffect(() => {
@@ -110,7 +117,7 @@ function WorldPage() {
     engine.soundOn = data.soundOn;
     const visible = charactersOnScreen(data.characters.filter((c) => allowed(c.characterId)), {
       minutes: data.characterMinutes, zoneLimit: data.zoneLimit,
-      zoneOf: (c) => catalog.characters.find((d) => d.id === c.characterId)?.zone,
+      zoneOf: (c) => { const def = catalog.characters.find((d) => d.id === c.characterId); return def ? characterArea(def, areas) ?? undefined : undefined; },
     });
     const ids = new Set(visible.map((c) => c.id));
     for (const id of engine.patronIds()) if (!ids.has(id)) { engine.remove(id); known.current.delete(id); }

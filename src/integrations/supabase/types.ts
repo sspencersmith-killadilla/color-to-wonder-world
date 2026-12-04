@@ -51,6 +51,7 @@ export type Database = {
       custom_worlds: {
         Row: {
           active: boolean
+          areas: Json | null
           base_theme: string
           created_at: string
           id: string
@@ -60,6 +61,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          areas?: Json | null
           base_theme?: string
           created_at?: string
           id: string
@@ -68,6 +70,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          areas?: Json | null
           base_theme?: string
           created_at?: string
           id?: string

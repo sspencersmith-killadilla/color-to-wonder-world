@@ -8,7 +8,13 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { getKeepsake } from "@/lib/world.functions";
 
 export const Route = createFileRoute("/keepsake/$id")({
-  head: () => ({ meta: [{ title: "Your StoryWorld keepsake" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Your Keepsake — StoryWorld Live" }, { name: "robots", content: "noindex" },
+    { name: "description", content: "Save your StoryWorld character before tonight's cleanup." },
+    { property: "og:title", content: "Your Keepsake — StoryWorld Live" },
+    { property: "og:description", content: "A take-home drawing from the library's StoryWorld Live." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: Keepsake,
 });
 

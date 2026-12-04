@@ -358,12 +358,24 @@ Select the screen first, then choose a world under **World theme**.
 4. Under **Add your own background world**, tap **Choose background picture**.
 5. Enter a world name.
 6. Under **Borrow effects from**, choose the built-in world whose colors, particles, and landmark behavior best fit the picture.
-7. Check the preview and tap **Add world**.
+7. Choose an area preset, mark the areas in the preview, and tap **Add world**.
 8. Select the new world above to show it on the currently selected screen.
 
 Uploaded images are resized for TV use and converted to JPEG. Very large or highly detailed images may be rejected; export a smaller image and try again.
 
-Characters keep their usual regions: space and sky near the top, grounds in the middle, and ocean at the bottom. A good background leaves some visual room in those regions.
+### Mark the areas in an uploaded world
+
+Choose **All sea**, **All land**, **All sky**, **All space**, **Land & sky**, or **Classic four areas**. For another combination, turn **Space**, **Sky**, **Land**, and **Sea** on or off independently. At least one area must stay on.
+
+Select an area's **markers**, then drag its top and bottom bars over the picture to match the artwork. The range sliders below offer the same adjustment. Each area needs at least 10% of the screen; areas can overlap when your artwork calls for it. On land, select **Walking line** and place its bar where characters' feet should touch the path or floor. Values are percentages of the screen height, measured from the top.
+
+For an existing uploaded world, tap **Edit areas**, adjust the picture's markers, and choose **Save world areas**. The change applies to every TV using that world; different worlds may have different layouts. Existing uploaded worlds keep their original layout until edited. Built-in worlds keep their original layout.
+
+Fish use sea, walkers use land, and birds and dragons use sky. Rockets and planets use space. If only sky or only space is enabled, all flying characters share that area. Missing habitats automatically hide incompatible characters on the TV, scanner, and sheets, in addition to staff's per-character world choices. An all-sea world therefore offers fish, not knights. Uploaded artwork supplies its own plants and landmarks; sky clouds, space stars, and sea light rays follow the chosen areas.
+
+The preview uses a wide 16:9 crop. TVs with other proportions crop the image differently; use a matching wide display and check the world on that TV after saving.
+
+For screen-specific printing and demo submissions, open `/templates?screen=<screen id>` with the same screen id as its TV link. Without a screen id, the sheets page uses Main.
 
 Removing an uploaded world resets any screen using it to **Storybook Classic**.
 

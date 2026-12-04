@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { cleanupDue, localParts } from "./local-time";
 import { outlineNeedsReview, shouldAutoApprove } from "./outline-match";
+import { parseWorldAreas } from "./world-areas";
 
 const BUCKET = "cutouts";
 
@@ -118,9 +119,9 @@ export async function customCharacterExists(id: string) {
 
 export async function listCustomWorlds() {
   const { data, error } = await supabaseAdmin.from("custom_worlds")
-    .select("id,label,base_theme").eq("active", true).order("created_at", { ascending: true }).limit(40);
+    .select("id,label,base_theme,areas").eq("active", true).order("created_at", { ascending: true }).limit(40);
   if (error) throw new Error(error.message);
-  return data.map((r) => ({ id: r.id, label: r.label, baseTheme: r.base_theme }));
+  return data.map((r) => ({ id: r.id, label: r.label, baseTheme: r.base_theme, areas: parseWorldAreas(r.areas) }));
 }
 
 export async function getCustomWorldImage(id: string) {

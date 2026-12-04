@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Add editable uploaded-world area presets and visual markers
+- [x] Apply area filtering and movement boundaries on TV, scanner, and sheets
+- [x] Test staff world editing and update the manual
 - [x] Check every real scan against the selected sheet outline on the tablet
 - [x] Hold mismatched outlines for staff approval even when approval mode is off
 - [x] Flag the outline review reason in the staff queue and update the user manual

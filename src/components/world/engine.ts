@@ -3,6 +3,7 @@
 import type { CharacterDef } from "@/lib/characters/registry";
 import { getTheme, type ThemeDef } from "@/lib/themes";
 import { chime } from "./sound";
+import { actorBounds, characterArea, type WorldAreas } from "@/lib/world-areas";
 
 type Img = HTMLImageElement | HTMLCanvasElement;
 type Mode = "walk" | "pose" | "hop" | "wave" | "spin" | "cheer" | "fly" | "low" | "orbit";
@@ -76,6 +77,34 @@ export class WorldEngine {
   setBackdrop(img: HTMLImageElement | null) {
     if (img === this.backdrop) return;
     this.backdrop = img;
+    this.buildScene();
+  }
+
+  private areas: WorldAreas | null = null;
+  setAreas(areas: WorldAreas | null) {
+    if (JSON.stringify(areas) === JSON.stringify(this.areas)) return;
+    this.areas = areas;
+    this.actors = this.actors.filter((a) => {
+      const zone = characterArea(a.def, areas);
+      if (!zone) { this.release(a); return false; }
+      if (areas) {
+        this.sizeActor(a);
+        const bounds = actorBounds(areas, zone, this.H, a.h);
+        a.y = a.baseY = a.targetY = rand(bounds.top, bounds.bottom);
+        a.orbit = null;
+      } else {
+        this.sizeActor(a);
+        const Z = this.Z;
+        const range = zone === "ocean" ? [Z.oceanTop + a.h * 0.7, Z.oceanBot - a.h * 0.6]
+          : zone === "space" ? [Z.spaceTop + a.h * 0.6, Z.spaceBot]
+          : zone === "sky" ? [Z.skyTop + a.h * 0.5, Z.skyBot - a.h * 0.3]
+          : [Z.groundTop, Z.groundBot];
+        a.y = a.baseY = a.targetY = rand(range[0] ?? 0, range[1] ?? this.H);
+        a.orbit = null;
+      }
+      return true;
+    });
+    this.particles = [];
     this.buildScene();
   }
 
@@ -233,15 +262,27 @@ export class WorldEngine {
       g.fillStyle = pick(["#ffd6a5", "#ffadad", "#fdffb6"]); g.beginPath(); g.arc(rx + rr * 2, H - H * 0.016, rr * 0.35, Math.PI, 0); g.fill();
     }
     if (this.backdrop && this.backdrop.naturalWidth > 0) {
-      const b = this.backdrop; const bw = R - L;
+      const b = this.backdrop; const bw = W;
       const k = Math.max(bw / b.naturalWidth, H / b.naturalHeight);
       const dw = b.naturalWidth * k, dh = b.naturalHeight * k;
-      g.drawImage(b, L + (bw - dw) / 2, (H - dh) / 2, dw, dh);
+      g.drawImage(b, (bw - dw) / 2, (H - dh) / 2, dw, dh);
+      // Extend edges without changing the cover crop used by staff's preview.
+      g.drawImage(b, 0, 0, 1, b.naturalHeight, L, 0, pad, H);
+      g.drawImage(b, b.naturalWidth - 1, 0, 1, b.naturalHeight, W, 0, pad, H);
     }
     // soft vignette for a framed, storybook look
     const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(10,10,40,0.28)");
     g.fillStyle = vg; g.fillRect(L, 0, R - L, H);
+    if (this.backdrop) this.towers = [];
+    if (this.areas) {
+      const { space, sky, kingdom } = this.areas;
+      this.stars = space ? this.stars.map((s) => ({ ...s, y: rand(space.top * H, space.bottom * H) })) : [];
+      this.clouds = sky ? this.clouds.map((s) => ({ ...s, y: rand((sky.top + 0.03) * H, (sky.bottom - 0.03) * H) })) : [];
+      // Uploaded artwork supplies its own plants and landmarks.
+      this.kelp = [];
+      this.flies = kingdom ? this.flies.map((f) => ({ ...f, y: rand(kingdom.top * H, kingdom.bottom * H) })) : [];
+    }
     this.bg = c;
   }
 
@@ -371,6 +412,12 @@ export class WorldEngine {
     const ih = a.img ? (a.img as HTMLImageElement).naturalHeight || a.img.height : 1;
     a.w = Math.min(a.h * 1.8, a.h * (iw / Math.max(1, ih)));
     if (a.w / a.h > 1.4) a.h = a.w / 1.4;
+    const zone = characterArea(a.def, this.areas);
+    const band = zone ? this.areas?.[zone] : null;
+    if (band) {
+      const scale = Math.min(1, (band.bottom - band.top) * this.H * 0.8 / a.h);
+      a.h *= scale; a.w *= scale;
+    }
   }
 
   has(id: string) { return this.actors.some((a) => a.id === id && !a.leaving); }
@@ -378,7 +425,7 @@ export class WorldEngine {
 
   add(opts: { id: string; def: CharacterDef; name: string | null; img: Img; isSample: boolean; arrive: boolean }) {
     const def = opts.def;
-    if (this.has(opts.id)) return;
+    if (this.has(opts.id) || !characterArea(def, this.areas)) return;
     const Z = this.Z; const { W } = this;
     const a: Actor = {
       id: opts.id, def, img: opts.img, name: opts.name, isSample: opts.isSample, born: performance.now(),
@@ -394,6 +441,11 @@ export class WorldEngine {
     else if (m === "bird") { a.baseY = rand(Z.skyTop + a.h * 0.5, Z.skyBot - a.h * 0.3); a.vx = a.dir * rand(60, 90); }
     else if (m === "dragon") { a.baseY = rand(Z.skyTop + a.h * 0.4, Z.skyBot - a.h * 0.2); a.vx = a.dir * rand(45, 65); a.mode = "fly"; }
     else { a.baseY = rand(Z.groundTop, Z.groundBot); a.vx = a.dir * rand(28, 42); }
+    const zone = characterArea(def, this.areas);
+    if (this.areas && zone) {
+      const bounds = actorBounds(this.areas, zone, this.H, a.h);
+      a.baseY = rand(bounds.top, bounds.bottom);
+    }
     a.targetY = a.baseY; a.y = a.baseY;
     this.actors.push(a);
     this.actors.sort((p, q) => this.layer(p) - this.layer(q) || p.baseY - q.baseY);
@@ -486,10 +538,13 @@ export class WorldEngine {
         continue;
       }
       const m = a.def.motion;
+      const zone = characterArea(a.def, this.areas);
+      const bounds = this.areas && zone ? actorBounds(this.areas, zone, this.H, a.h) : null;
+      const roam = () => bounds ? rand(bounds.top, bounds.bottom) : rand(Z.oceanTop + a.h * 0.7, Z.oceanBot - a.h * 0.6);
       if (m === "swim") {
         a.x += a.vx * dt;
         if ((a.x > W - a.w * 0.5 && a.vx > 0) || (a.x < a.w * 0.5 && a.vx < 0)) a.vx = -a.vx;
-        if (Math.random() < dt * 0.15) a.targetY = rand(Z.oceanTop + a.h * 0.7, Z.oceanBot - a.h * 0.6);
+        if (Math.random() < dt * 0.15) a.targetY = roam();
         a.baseY += (a.targetY - a.baseY) * dt * 0.3;
         a.y = a.baseY + Math.sin(t * 1.3 + a.phase) * a.h * 0.08;
         if (Math.random() < dt * 1.2) this.emit({ x: a.x + a.dir * a.w * 0.45, y: a.y - a.h * 0.1, vx: rand(-5, 5), vy: rand(-45, -30), life: rand(2, 3.5), kind: "bubble", size: rand(2.5, 6), color: "rgba(255,255,255,0.8)" });
@@ -504,9 +559,9 @@ export class WorldEngine {
           }
         } else {
           a.x += a.vx * dt; a.y += a.vy * dt;
-          if ((a.y < Z.spaceTop + a.h * 0.4 && a.vy < 0) || (a.y > Z.spaceBot && a.vy > 0)) a.vy = -a.vy;
-          if (a.x > W + a.w) { a.x = -a.w; a.y = rand(Z.spaceTop + a.h, Z.spaceBot); }
-          if (a.x < -a.w) { a.x = W + a.w; a.y = rand(Z.spaceTop + a.h, Z.spaceBot); }
+          if ((a.y < (bounds?.top ?? Z.spaceTop + a.h * 0.4) && a.vy < 0) || (a.y > (bounds?.bottom ?? Z.spaceBot) && a.vy > 0)) a.vy = -a.vy;
+          if (a.x > W + a.w) { a.x = -a.w; a.y = bounds ? rand(bounds.top, bounds.bottom) : rand(Z.spaceTop + a.h, Z.spaceBot); }
+          if (a.x < -a.w) { a.x = W + a.w; a.y = bounds ? rand(bounds.top, bounds.bottom) : rand(Z.spaceTop + a.h, Z.spaceBot); }
           a.angle = Math.atan2(a.vy, a.vx);
           if (a.cooldown <= 0) {
             const p = this.actors.find((q) => q.def.motion === "planet" && !q.leaving && Math.hypot(q.x - a.x, q.y - a.y) < q.h * 1.3);
@@ -531,8 +586,8 @@ export class WorldEngine {
       } else if (m === "dragon") {
         a.x += a.vx * dt;
         if ((a.x > W - a.w * 0.5 && a.vx > 0) || (a.x < a.w * 0.5 && a.vx < 0)) a.vx = -a.vx;
-        if (a.mode === "fly" && a.modeT <= 0 && Math.random() < dt * 0.06) { a.mode = "low"; a.modeT = 5; a.targetY = Z.horizon - a.h * 0.2; }
-        if (a.mode === "low" && a.modeT <= 0) { a.mode = "fly"; a.modeT = rand(8, 14); a.targetY = rand(Z.skyTop + a.h * 0.4, Z.skyBot - a.h * 0.2); }
+        if ((!this.areas || this.areas.kingdom) && a.mode === "fly" && a.modeT <= 0 && Math.random() < dt * 0.06) { a.mode = "low"; a.modeT = 5; a.targetY = this.areas ? (bounds?.bottom ?? a.baseY) : Z.horizon - a.h * 0.2; }
+        if (a.mode === "low" && a.modeT <= 0) { a.mode = "fly"; a.modeT = rand(8, 14); a.targetY = bounds ? rand(bounds.top, bounds.bottom) : rand(Z.skyTop + a.h * 0.4, Z.skyBot - a.h * 0.2); }
         a.baseY += (a.targetY - a.baseY) * dt * 0.8;
         a.y = a.baseY + Math.sin(t * 1.1 + a.phase) * a.h * 0.2;
         a.puffT -= dt;
@@ -586,6 +641,16 @@ export class WorldEngine {
     }
     for (const a of this.actors) {
       if (a.leaving) continue;
+      const zone = characterArea(a.def, this.areas);
+      if (this.areas && zone) {
+        const b = actorBounds(this.areas, zone, this.H, a.h);
+        const clamp = (v: number) => Math.max(b.top, Math.min(b.bottom, v));
+        if (zone === "kingdom") { a.baseY = a.targetY = b.top; a.y = Math.max(a.h / 2, Math.min(b.top, a.y)); }
+        else {
+          if (a.def.motion === "rocket" && (a.y < b.top || a.y > b.bottom)) { a.vy = a.y < b.top ? Math.abs(a.vy) : -Math.abs(a.vy); a.orbit = null; }
+          a.baseY = clamp(a.baseY); a.targetY = clamp(a.targetY); a.y = clamp(a.y);
+        }
+      }
       if (a.def.motion !== "rocket" && a.def.motion !== "knight" && a.def.motion !== "princess") a.dir = a.vx >= 0 ? 1 : -1;
     }
     // remove actors that have left the screen
@@ -598,7 +663,7 @@ export class WorldEngine {
     for (const p of this.particles) {
       p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.kind === "burst" || p.kind === "gold") { p.vx *= 0.96; p.vy = p.vy * 0.96 + 40 * dt; }
-      if (p.kind === "bubble") { p.x += Math.sin(this.t * 3 + p.y * 0.05) * 0.3; if (p.y < this.Z.oceanTop) p.life = 0; }
+      if (p.kind === "bubble") { p.x += Math.sin(this.t * 3 + p.y * 0.05) * 0.3; if (p.y < (this.areas?.ocean?.top ?? 0.76) * this.H) p.life = 0; }
     }
     this.particles = this.particles.filter((p) => p.life > 0);
     for (const c of this.clouds) { c.x += c.speed * (c.layer ? 1.6 : 1) * dt; if (c.x - c.s * 3 > W) c.x = -c.s * 3; }
@@ -606,7 +671,7 @@ export class WorldEngine {
 
   // ---------- drawing ----------
   private draw() {
-    const { ctx, W, H, t } = this; const Z = this.Z;
+    const { ctx, W, H, t } = this; const Z = { ...this.Z, oceanTop: (this.areas?.ocean?.top ?? 0.76) * this.H };
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     // burn-in protection: the whole scene drifts a few pixels over many minutes
     const driftX = Math.sin(t / 420) * 10, driftY = Math.cos(t / 530) * 6;
@@ -641,7 +706,7 @@ export class WorldEngine {
     }
     // sunbeams in the ocean
     ctx.save(); ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < ((!this.areas || this.areas.ocean) ? 5 : 0); i++) {
       const bx = W * (0.12 + i * 0.2) + Math.sin(t * 0.3 + i) * 30;
       const gr = ctx.createLinearGradient(0, Z.oceanTop, 0, H);
       gr.addColorStop(0, "rgba(255,255,220,0.16)"); gr.addColorStop(1, "rgba(255,255,220,0)");
@@ -664,9 +729,11 @@ export class WorldEngine {
       ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fx, fy, 9, 0, 6.28); ctx.fill();
     }
     // wave line
-    ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 3; ctx.beginPath();
-    for (let x = -20; x <= W + 20; x += 16) ctx.lineTo(x, Z.oceanTop + Math.sin(x / 40 + t * 1.5) * 3);
-    ctx.stroke();
+    if (!this.areas || this.areas.ocean) {
+      ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 3; ctx.beginPath();
+      for (let x = -20; x <= W + 20; x += 16) ctx.lineTo(x, Z.oceanTop + Math.sin(x / 40 + t * 1.5) * 3);
+      ctx.stroke();
+    }
 
     // spotlights behind arriving characters
     for (const a of this.actors) if (a.arrive > 6) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ART_DATA_URL, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
 import { THEME_IDS } from "./themes";
 import { checkName } from "./name-filter";
+import { worldAreasSchema } from "./world-areas";
 import { CUSTOM_WORLD_ID, WORLD_IMAGE_DATA_URL, parseCharacterWorlds } from "./world-rules";
 import {
   customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin,
@@ -214,15 +215,29 @@ export const addCustomWorld = createServerFn({ method: "POST" })
       label: z.string().trim().min(2).max(28).regex(/^[A-Za-z0-9][A-Za-z0-9 ']*$/),
       baseTheme: z.string().refine((v) => THEME_IDS.includes(v)),
       imageData: z.string().max(MAX_WORLD_CHARS).regex(WORLD_IMAGE_DATA_URL),
+      areas: worldAreasSchema.optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     await requireStaff(data.pin);
     const slug = data.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "world";
     const id = `w-${slug}-${crypto.randomUUID().slice(0, 6)}`;
-    const { error } = await (await admin()).from("custom_worlds").insert({ id, label: data.label, base_theme: data.baseTheme, image_data: data.imageData });
+    const { error } = await (await admin()).from("custom_worlds").insert({ id, label: data.label, base_theme: data.baseTheme, image_data: data.imageData, areas: data.areas ?? null });
     if (error) throw new Error(error.message);
     return { id };
+  });
+
+export const updateWorldAreas = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CUSTOM_WORLD_ID), areas: worldAreasSchema }).parse(d))
+  .handler(async ({ data }) => {
+    await requireStaff(data.pin);
+    const { data: row, error } = await (await admin()).from("custom_worlds")
+      .update({ areas: data.areas }).eq("id", data.id).eq("active", true).select("id").single();
+    if (error || !row) throw new Error(error?.message ?? "Unknown world");
+    // The existing screen doorbell makes TVs and scanners refetch their catalog immediately.
+    const { error: notifyError } = await (await admin()).from("screens").update({ theme: data.id }).eq("theme", data.id).eq("active", true);
+    if (notifyError) throw new Error(notifyError.message);
+    return { ok: true };
   });
 
 export const removeCustomWorld = createServerFn({ method: "POST" })
