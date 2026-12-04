@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Check every real scan against the selected sheet outline on the tablet
+- [x] Hold mismatched outlines for staff approval even when approval mode is off
+- [x] Flag the outline review reason in the staff queue and update the user manual
 - [x] Add a complete in-repo staff and patron user manual
 - [x] Add standalone self-hosting, maintenance, and recovery instructions
 - [x] Link the documentation set from the project README

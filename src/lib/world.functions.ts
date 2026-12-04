@@ -20,6 +20,8 @@ export const submitScan = createServerFn({ method: "POST" })
       firstName: z.string().max(16),
       screenId: screenIdSchema.optional(),
       pngBase64: z.string().min(100).max(Math.ceil((MAX_PNG_BYTES * 4) / 3) + 8),
+      // Real camera scans include the on-device score; template demos omit it.
+      outlineScore: z.number().min(0).max(1).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -30,7 +32,7 @@ export const submitScan = createServerFn({ method: "POST" })
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     if (bytes.length > MAX_PNG_BYTES || !sig.every((b, i) => bytes[i] === b)) throw new Error("Invalid image");
     const screen = await getScreen(data.screenId);
-    return insertScan(data.characterId, nameCheck.name, bytes, screen.id);
+    return insertScan(data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore);
   });
 
 // The TV: approved characters + display settings. Only public-safe fields.
@@ -75,7 +77,7 @@ export const getStaffData = createServerFn({ method: "POST" })
     const [settings, screens] = await Promise.all([getSettings(), listScreens()]);
     const cutoff = lifetimeCutoff(settings.character_minutes);
     const { data: rows, error } = await (await admin())
-      .from("scans").select("id,character_id,first_name,name_hidden,image_path,status,created_at,screen_id")
+      .from("scans").select("id,character_id,first_name,name_hidden,image_path,status,created_at,screen_id,outline_score,review_reason")
       .or(`status.eq.pending,and(status.eq.approved,approved_at.gte.${cutoff})`).order("created_at", { ascending: true }).limit(200);
     if (error) throw new Error(error.message);
     const urls = await signUrls(rows.map((r) => r.image_path));
@@ -91,6 +93,7 @@ export const getStaffData = createServerFn({ method: "POST" })
       scans: rows.map((r) => ({
         id: r.id, characterId: r.character_id, firstName: r.first_name, nameHidden: r.name_hidden,
         status: r.status, createdAt: r.created_at, screenId: r.screen_id, url: urls[r.image_path] ?? "",
+        outlineScore: r.outline_score, reviewReason: r.review_reason,
       })),
     };
   });

@@ -85,6 +85,8 @@ export type Database = {
           id: string
           image_path: string
           name_hidden: boolean
+          outline_score: number | null
+          review_reason: string | null
           screen_id: string
           status: string
         }
@@ -97,6 +99,8 @@ export type Database = {
           id?: string
           image_path: string
           name_hidden?: boolean
+          outline_score?: number | null
+          review_reason?: string | null
           screen_id?: string
           status?: string
         }
@@ -108,6 +112,8 @@ export type Database = {
           id?: string
           image_path?: string
           name_hidden?: boolean
+          outline_score?: number | null
+          review_reason?: string | null
           screen_id?: string
           status?: string
         }

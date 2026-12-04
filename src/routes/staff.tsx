@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Check, EyeOff, Eye, Lock, LogOut, Trash2, X } from "lucide-react";
+import { Check, EyeOff, Eye, Lock, LogOut, Trash2, TriangleAlert, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageShell } from "@/components/site/PageShell";
 import { Button } from "@/components/ui/button";
@@ -165,6 +165,11 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
               <li key={s.id} className="rounded-2xl border border-border p-3">
                 <Thumb url={s.url} size="lg" />
                 <p className="mt-2 font-display text-xl">{s.firstName ?? "No name"} · {labelFor(s.characterId)}</p>
+                {s.reviewReason === "outline-mismatch" && (
+                  <p className="mt-2 flex items-start gap-2 rounded-xl bg-accent/50 p-3 text-sm font-semibold text-accent-foreground">
+                    <TriangleAlert className="mt-0.5 size-5 shrink-0" /> Outline needs review{s.outlineScore !== null ? ` · ${Math.round(s.outlineScore * 100)}% match` : ""}. Check that this is the selected sheet.
+                  </p>
+                )}
                 {multi && <p className="text-sm text-muted-foreground">For {screenName(s.screenId)}</p>}
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button size="lg" className="min-h-14 bg-success text-success-foreground hover:bg-success/90" onClick={() => action.mutate({ action: "approve", id: s.id })}><Check /> Approve</Button>

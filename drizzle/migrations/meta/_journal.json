@@ -43,6 +43,13 @@
       "when": 1796393498034,
       "tag": "0005_zone_limit_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796405083559,
+      "tag": "0006_add_scan_outline_review",
+      "breakpoints": true
     }
   ]
 }

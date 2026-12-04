@@ -11,8 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { demoSvg } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
-import { FRAME, FRAME_INSET } from "@/lib/characters/sheet";
-import { makeCutout, warpQuad, type Pt, type Px } from "@/lib/image-processing";
+import { FRAME, FRAME_INSET, frameSvg } from "@/lib/characters/sheet";
+import { insetCrop, makeCutout, normalizeLighting, warpQuad, type Pt, type Px } from "@/lib/image-processing";
+import { scoreOutline, type OutlineMatch } from "@/lib/outline-match";
+import { svgToCanvas } from "@/lib/svg-raster";
 import { checkName, NAME_MAX } from "@/lib/name-filter";
 import { canvasToBase64Png } from "@/lib/svg-raster";
 import { submitScan } from "@/lib/world.functions";
@@ -91,6 +93,7 @@ function ScanPage() {
   const [keepQr, setKeepQr] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(RESET_SECONDS);
   const [hasCut, setHasCut] = useState(false);
+  const [outline, setOutline] = useState<OutlineMatch | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const straight = useRef<Px | null>(null);
   const cutout = useRef<HTMLCanvasElement | null>(null);
@@ -104,7 +107,7 @@ function ScanPage() {
   const reset = useCallback(() => {
     setStep(1); setCharacterId(null); setSource(null); setCorners(DEFAULT_CORNERS);
     setCleanup(50); setVibrancy(35); setName(""); setStatus("idle"); setResult(null); setKeepQr(null);
-    straight.current = null; cutout.current = null; setHasCut(false); setCountdown(RESET_SECONDS);
+    straight.current = null; cutout.current = null; setHasCut(false); setOutline(null); setCountdown(RESET_SECONDS);
   }, []);
 
   // after launch, return to step 1 and clear everything from memory
@@ -151,11 +154,38 @@ function ScanPage() {
     return () => cancelAnimationFrame(id);
   }, [step, source, corners, cleanup, vibrancy]);
 
+  // Compare the actual straightened photo with the selected sheet on this device.
+  // No camera photo or reference image is sent to the server.
+  useEffect(() => {
+    if (step !== 2 || !source || !def) return;
+    let cancelled = false;
+    setOutline(null);
+    const id = requestAnimationFrame(() => {
+      void (async () => {
+        try {
+          const quad = corners.map((p) => ({ x: p.x * source.width, y: p.y * source.height }));
+          const photo = warpQuad(toPx(source), quad, OUT_W, OUT_H);
+          const reference = await svgToCanvas(frameSvg(def), OUT_W, OUT_H, "#fff");
+          if (cancelled) return;
+          const result = scoreOutline(
+            normalizeLighting(insetCrop(photo, FRAME_INSET)),
+            insetCrop(toPx(reference), FRAME_INSET),
+          );
+          if (!cancelled) setOutline(result);
+        } catch {
+          // If a reference cannot be rasterized, fail safe to staff review.
+          if (!cancelled) setOutline({ score: 0, matched: false });
+        }
+      })();
+    });
+    return () => { cancelled = true; cancelAnimationFrame(id); };
+  }, [step, source, corners, def]);
+
   const launch = async () => {
-    if (!cutout.current || !def || !nameCheck.ok) return;
+    if (!cutout.current || !def || !nameCheck.ok || !outline) return;
     setStatus("sending");
     try {
-      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen } });
+      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen, outlineScore: outline.score } });
       setResult(r); setStatus("idle"); setStep(4);
       void QRCode.toDataURL(`${window.location.origin}/keepsake/${r.id}`, { margin: 1, width: 360, color: { dark: "#24324a", light: "#ffffff" } }).then(setKeepQr).catch(() => {});
       setSource(null); straight.current = null;
@@ -233,9 +263,17 @@ function ScanPage() {
               <Slider value={[vibrancy]} min={0} max={100} step={1} onValueChange={(v) => setVibrancy(v[0] ?? 35)} aria-label="Color Vibrancy" />
             </label>
             {!hasCut && <p className="text-center font-semibold text-destructive">We can't see your drawing yet — try lowering Paper Cleanup or moving the dots.</p>}
+            {!outline && <p role="status" className="text-center text-muted-foreground">Checking the sheet outline…</p>}
+            {outline && (
+              <p role="status" className={`rounded-2xl p-3 text-center font-semibold ${outline.matched ? "bg-success/15 text-foreground" : "bg-accent/50 text-accent-foreground"}`}>
+                {outline.matched
+                  ? "Outline matched — this looks like the selected sheet."
+                  : `This doesn't clearly match the ${def?.label ?? "selected"} sheet. You can still launch it; a grown-up will check it first.`}
+              </p>
+            )}
             <div className="mt-auto grid grid-cols-2 gap-3">
               <Button size="lg" variant="outline" className="min-h-16 text-lg" onClick={() => { setSource(null); setStep(1); }}><ArrowLeft /> Back</Button>
-              <Button size="lg" className="min-h-16 text-lg" disabled={!hasCut} onClick={() => setStep(3)}>Looks good <ArrowRight /></Button>
+              <Button size="lg" className="min-h-16 text-lg" disabled={!hasCut || !outline} onClick={() => setStep(3)}>Looks good <ArrowRight /></Button>
             </div>
           </div>
         </section>
@@ -255,6 +293,9 @@ function ScanPage() {
             className="mt-5 h-16 rounded-2xl text-center font-display text-3xl"
           />
           {!nameCheck.ok && <p role="alert" className="mt-2 font-semibold text-destructive">{nameCheck.reason}</p>}
+          {outline && !outline.matched && (
+            <p className="mt-4 rounded-2xl bg-accent/50 p-3 font-semibold text-accent-foreground">A grown-up will check this drawing before it appears on the TV.</p>
+          )}
           {status === "error" && (
             <p role="alert" className="mt-4 rounded-2xl bg-accent/40 p-3 font-semibold">
               Hmm, we couldn't reach the big screen. Your character is safe here — tap Launch to try again!

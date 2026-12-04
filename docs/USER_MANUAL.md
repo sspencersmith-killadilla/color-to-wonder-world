@@ -179,7 +179,8 @@ Only sheets available in the currently selected world appear on the scanner and 
    - Decrease it if faint outlines or pale colors disappear.
 6. Adjust **Color Vibrancy** to restore washed-out colors. Start low; too much can make colors unnatural.
 7. Check that the surrounding page is gone but the character remains complete.
-8. Tap **Looks good**.
+8. Read the sheet check. **Outline matched** means the photographed dark lines overlap the selected sheet. **Outline needs review** means the photo may show a different sheet, the wrong character was selected, or the crop/lighting made the lines hard to compare. You can still launch it; staff will check it before it appears.
+9. Tap **Looks good**.
 
 The cleaner removes paper connected to the outside of the drawing. White areas enclosed by a dark outline, such as an uncolored belly or window, normally stay white. Tiny disconnected specks are removed as background noise.
 
@@ -191,7 +192,7 @@ If the outline has a large gap, outside paper can leak into that area. Reprint t
 2. Names may contain up to 16 letters. Numbers, spaces, and symbols are not accepted.
 3. Tap **Launch into the World!**
 4. If approval mode is on, the success message says **A grown-up will add it soon!** Staff must approve it.
-5. If approval mode is off, the character is sent directly to the TV.
+5. If approval mode is off and the outline matched, the character is sent directly to the TV. A mismatched outline waits for staff approval instead.
 6. Keep the success screen open long enough for a grown-up to scan the keepsake QR code.
 
 If the connection fails, the scanner says the character is safe and keeps the finished cutout. Tap **Launch into the World!** again after the connection returns. Do not retake the photo unless the cutout was lost by leaving or resetting the page.
@@ -230,7 +231,7 @@ When approval mode is on, new drawings wait in **Approval queue**.
 - Tap **Approve** to show it on its destination TV. Its time limit starts at approval.
 - Tap **Reject** to delete it permanently and expire its keepsake.
 
-When approval mode is off, new submissions are approved automatically and do not wait in the queue.
+When approval mode is off, submissions whose outlines match the selected sheet are approved automatically. A photo that does not match still waits in the queue with an **Outline needs review** warning, even when approval mode is off. Check the thumbnail and character choice before approving or rejecting it.
 
 ### On the TV now
 
@@ -263,7 +264,7 @@ These settings apply to all screens.
 
 | Control                                | Meaning                                                                                                                        | Default or range                        |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| Approval mode                          | On: staff approve each drawing. Off: drawings go straight to their TV.                                                         | On                                      |
+| Approval mode                          | On: staff approve each drawing. Off: matching outlines go straight to their TV; mismatches still wait for review.                | On                                      |
 | TV sound                               | Synthesized arrival chimes on the TVs.                                                                                         | Off                                     |
 | Minutes each character stays on the TV | Time from approval until the character leaves the TV.                                                                          | 5 minutes; 0–600; 0 means no time limit |
 | Most characters per area               | Maximum per zone on each screen: sky, ocean, space, and grounds count separately. A new arrival bumps the oldest in that zone. | 0, meaning no area cap; 0–30            |
@@ -453,6 +454,7 @@ Use **Clear the world**. This is the only staff action that clears all screens, 
 | Dust or tiny marks appear             | Increase Paper Cleanup slightly and clean the camera lens and paper.                                                    |
 | Character has a large white rectangle | The outline is open or too faint, causing outside paper to be preserved. Close and darken the outline, then scan again. |
 | Upload says the photo cannot open     | Try a standard JPG or PNG and a different photo.                                                                        |
+| Outline needs review                  | Confirm the selected character, realign the four corners, and improve lighting. If the wrong sheet was photographed, staff can reject it. |
 | Launch cannot reach the screen        | Restore the connection and tap Launch again. The completed cutout is retained for retry.                                |
 
 ### TV and submission problems
