@@ -32,7 +32,7 @@ use the editor.
 ## Project rules
 - Characters live in `src/lib/characters/registry.ts` (+ line art in `art.ts`); add a character by adding an entry and art, reusing or adding a `MotionId` in `src/components/world/engine.ts`. Why: phases add characters/themes without restructuring.
 - All scan image processing is pure functions in `src/lib/image-processing.ts`, run in the browser. Why: no AI/paid services; testable.
-- Real scans are compared on-device with the selected sheet via `src/lib/outline-match.ts`; a low score sets `review_reason` and stays pending even when approval mode is off, while template demos omit the score. Why: wrong photos need staff review without uploading camera photos.
+- Real scans use neutral stroke edges and balanced overlap in `src/lib/outline-match.ts`, cross-checked against the full merged catalog; low scores or a confident better character set `review_reason` and stay pending even with approval mode off. Why: dark fills and wrong sheets must not auto-pass, without uploading camera photos.
 - Patrons never touch tables directly: `scans` and `world_settings` have RLS on with no anon/authenticated policies; all reads/writes go through server functions in `src/lib/world.functions.ts` using the admin client. Why: patrons may only submit.
 - Staff auth = `STAFF_PIN` secret checked server-side on every staff server function. Why: no accounts by design.
 - Live updates use a data-free public broadcast doorbell (`realtime.send` on topic `world`) from DB triggers; clients refetch. Why: no private data in the channel.

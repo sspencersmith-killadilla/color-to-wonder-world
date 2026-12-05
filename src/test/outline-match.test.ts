@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OUTLINE_MATCH_THRESHOLD, outlineNeedsReview, scoreOutline, shouldAutoApprove } from "@/lib/outline-match";
+import { OUTLINE_MATCH_THRESHOLD, crossCharacterMismatch, outlineNeedsReview, scoreCatalog, scoreOutline, shouldAutoApprove } from "@/lib/outline-match";
 import type { Px } from "@/lib/image-processing";
 
 function page(draw: (ink: (x: number, y: number, rgb?: [number, number, number]) => void) => void): Px {
@@ -70,5 +70,52 @@ describe("outline review routing", () => {
   it("uses the shared score threshold", () => {
     expect(outlineNeedsReview(OUTLINE_MATCH_THRESHOLD - 0.01)).toBe(true);
     expect(outlineNeedsReview(OUTLINE_MATCH_THRESHOLD)).toBe(false);
+  });
+});
+
+
+describe("strict outline matching", () => {
+  it("rejects dense scribbles instead of rewarding coverage", () => {
+    const scribble = page((ink) => {
+      for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) {
+        if ((x + y) % 8 < 3) ink(x, y);
+      }
+    });
+    expect(scoreOutline(scribble, rectangle()).matched).toBe(false);
+  });
+  it("rejects a solid black photo", () => {
+    const black = page((ink) => {
+      for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) ink(x, y);
+    });
+    expect(scoreOutline(black, rectangle()).score).toBe(0);
+  });
+  it("does not count saturated dark fills as printed strokes", () => {
+    const fill = page((ink) => {
+      for (let y = 10; y < 70; y++) for (let x = 10; x < 70; x++) ink(x, y, [20, 40, 120]);
+    });
+    expect(scoreOutline(fill, rectangle()).matched).toBe(false);
+  });
+  it("finds the correct alternate character in the full catalog", () => {
+    const diagonal = page((ink) => {
+      for (let k = 10; k < 70; k++) { ink(k, k); ink(k, 79 - k); }
+    });
+    const result = scoreCatalog(rectangle(), "flying-animal", [
+      { id: "flying-animal", pixels: diagonal },
+      { id: "staff-added-character", pixels: rectangle() },
+    ]);
+    expect(result.bestCharacterId).toBe("staff-added-character");
+    expect(result.bestScore).toBe(1);
+    expect(result.matched).toBe(false);
+  });
+  it("holds a better-character match even when the selected score passes", () => {
+    const wrong = crossCharacterMismatch("dragon", 0.81, "bird", 0.93);
+    expect(wrong).toBe(true);
+    expect(shouldAutoApprove(false, 0.81, wrong)).toBe(false);
+  });
+  it("does not accuse a character on an ambiguous near-tie", () => {
+    expect(crossCharacterMismatch("dragon", 0.86, "bird", 0.90)).toBe(false);
+  });
+  it("does not suggest a weak alternative", () => {
+    expect(crossCharacterMismatch("dragon", 0.2, "bird", 0.65)).toBe(false);
   });
 });

@@ -1,53 +1,70 @@
 import type { Px } from "./image-processing";
 
-// Below this score, a real photographed sheet waits for a grown-up even when
-// approval mode is off. Demo submissions have no score and keep their old path.
-export const OUTLINE_MATCH_THRESHOLD = 0.7;
+export const OUTLINE_MATCH_THRESHOLD = 0.8;
+export const OUTLINE_BEST_MATCH_MARGIN = 0.08;
 
 export interface OutlineMatch {
   score: number;
   matched: boolean;
+  bestCharacterId?: string;
+  bestScore?: number;
 }
 
 export function outlineNeedsReview(score: number | null | undefined): boolean {
   return score !== null && score !== undefined && score < OUTLINE_MATCH_THRESHOLD;
 }
 
-export function shouldAutoApprove(approvalMode: boolean, outlineScore?: number | null): boolean {
-  return !approvalMode && !outlineNeedsReview(outlineScore);
+export function crossCharacterMismatch(selectedId: string, score: number, bestId?: string, bestScore?: number): boolean {
+  return !!bestId && bestId !== selectedId && bestScore !== undefined &&
+    bestScore >= OUTLINE_MATCH_THRESHOLD && bestScore - score >= OUTLINE_BEST_MATCH_MARGIN - 0.000001;
 }
 
-/** Approximate distance in pixels from every pixel to the nearest dark pixel. */
+export function shouldAutoApprove(approvalMode: boolean, outlineScore?: number | null, wrongCharacter = false): boolean {
+  return !approvalMode && !outlineNeedsReview(outlineScore) && !wrongCharacter;
+}
+
+/** Neutral dark stroke edges, not saturated crayons or the interior of black fills. */
 function inkDistances(src: Px): Float32Array {
   const { data, width: w, height: h } = src;
-  const n = w * h;
-  const far = 1_000_000;
-  const d = new Float32Array(n);
-  for (let p = 0; p < n; p++) {
+  const d = new Float32Array(w * h).fill(1_000_000);
+  const luminance = (p: number) => {
     const i = p * 4;
-    const lum = 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
-    d[p] = lum < 150 ? 0 : far;
+    return 0.299 * (data[i] ?? 255) + 0.587 * (data[i + 1] ?? 255) + 0.114 * (data[i + 2] ?? 255);
+  };
+  const radius = Math.max(2, Math.round(Math.min(w, h) / 140));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, i = p * 4;
+    const r = data[i] ?? 255, g = data[i + 1] ?? 255, b = data[i + 2] ?? 255;
+    const lum = luminance(p);
+    if ((data[i + 3] ?? 0) < 128 || lum >= 125 || Math.max(r, g, b) - Math.min(r, g, b) > 35) continue;
+    // A local contrast boundary is required: a dark photograph cannot cover every expected line.
+    for (const [dx, dy] of [[radius, 0], [-radius, 0], [0, radius], [0, -radius]]) {
+      if (dx === undefined || dy === undefined) continue;
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && luminance(yy * w + xx) - lum > 45) {
+        d[p] = 0; break;
+      }
+    }
   }
-  // Two-pass chamfer transform: fast, deterministic, and tolerant of antialiasing.
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const p = y * w + x;
-    let v = d[p]!;
-    if (x > 0) v = Math.min(v, d[p - 1]! + 1);
+    let v = d[p] ?? 1_000_000;
+    if (x > 0) v = Math.min(v, (d[p - 1] ?? 1_000_000) + 1);
     if (y > 0) {
-      v = Math.min(v, d[p - w]! + 1);
-      if (x > 0) v = Math.min(v, d[p - w - 1]! + Math.SQRT2);
-      if (x < w - 1) v = Math.min(v, d[p - w + 1]! + Math.SQRT2);
+      v = Math.min(v, (d[p - w] ?? 1_000_000) + 1);
+      if (x > 0) v = Math.min(v, (d[p - w - 1] ?? 1_000_000) + Math.SQRT2);
+      if (x < w - 1) v = Math.min(v, (d[p - w + 1] ?? 1_000_000) + Math.SQRT2);
     }
     d[p] = v;
   }
   for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
     const p = y * w + x;
-    let v = d[p]!;
-    if (x < w - 1) v = Math.min(v, d[p + 1]! + 1);
+    let v = d[p] ?? 1_000_000;
+    if (x < w - 1) v = Math.min(v, (d[p + 1] ?? 1_000_000) + 1);
     if (y < h - 1) {
-      v = Math.min(v, d[p + w]! + 1);
-      if (x < w - 1) v = Math.min(v, d[p + w + 1]! + Math.SQRT2);
-      if (x > 0) v = Math.min(v, d[p + w - 1]! + Math.SQRT2);
+      v = Math.min(v, (d[p + w] ?? 1_000_000) + 1);
+      if (x < w - 1) v = Math.min(v, (d[p + w + 1] ?? 1_000_000) + Math.SQRT2);
+      if (x > 0) v = Math.min(v, (d[p + w - 1] ?? 1_000_000) + Math.SQRT2);
     }
     d[p] = v;
   }
@@ -60,47 +77,49 @@ function inkPoints(dist: Float32Array): number[] {
   return points;
 }
 
-/**
- * Score dark-line overlap between a straightened, cropped photo and the exact
- * printed outline. Most weight goes to finding the expected lines; a smaller
- * precision term rejects unrelated dark photos without punishing dark coloring.
- * Small translations are searched to tolerate imperfect corner placement.
- */
-export function scoreOutline(scan: Px, reference: Px): OutlineMatch {
-  if (scan.width !== reference.width || scan.height !== reference.height || scan.width < 2 || scan.height < 2) {
-    return { score: 0, matched: false };
-  }
+/** Balanced overlap penalizes unrelated strokes in the template's negative space. */
+function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: number[]): OutlineMatch {
+  if (scan.width !== reference.width || scan.height !== reference.height || scan.width < 2 || scan.height < 2) return { score: 0, matched: false };
   const { width: w, height: h } = scan;
-  const scanDist = inkDistances(scan);
-  const refDist = inkDistances(reference);
-  const refPoints = inkPoints(refDist);
-  const scanPoints = inkPoints(scanDist);
+  const refDist = inkDistances(reference), refPoints = inkPoints(refDist);
   if (refPoints.length < 20 || scanPoints.length < 20) return { score: 0, matched: false };
-
-  const tolerance = Math.max(3, Math.round(Math.min(w, h) / 110));
+  const tolerance = Math.max(1.5, Math.min(w, h) / 180);
   const reach = Math.max(4, Math.round(Math.min(w, h) / 80));
   let best = 0;
-  for (let dy = -reach; dy <= reach; dy += 2) {
-    for (let dx = -reach; dx <= reach; dx += 2) {
-      let foundRef = 0;
-      for (const p of refPoints) {
-        const x = p % w, y = (p - x) / w;
-        const xx = x + dx, yy = y + dy;
-        if (xx >= 0 && yy >= 0 && xx < w && yy < h && scanDist[yy * w + xx]! <= tolerance) foundRef++;
-      }
-      let foundScan = 0;
-      // Sampling every other scanned ink pixel keeps dense dark coloring cheap.
-      for (let i = 0; i < scanPoints.length; i += 2) {
-        const p = scanPoints[i]!;
-        const x = p % w, y = (p - x) / w;
-        const xx = x - dx, yy = y - dy;
-        if (xx >= 0 && yy >= 0 && xx < w && yy < h && refDist[yy * w + xx]! <= tolerance) foundScan++;
-      }
-      const coverage = foundRef / refPoints.length;
-      const precision = foundScan / Math.ceil(scanPoints.length / 2);
-      best = Math.max(best, coverage * 0.85 + precision * 0.15);
+  for (let dy = -reach; dy <= reach; dy += 2) for (let dx = -reach; dx <= reach; dx += 2) {
+    let foundRef = 0, foundScan = 0;
+    for (const p of refPoints) {
+      const x = p % w, y = (p - x) / w, xx = x + dx, yy = y + dy;
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (scanDist[yy * w + xx] ?? Infinity) <= tolerance) foundRef++;
     }
+    for (let i = 0; i < scanPoints.length; i += 2) {
+      const p = scanPoints[i];
+      if (p === undefined) continue;
+      const x = p % w, y = (p - x) / w, xx = x - dx, yy = y - dy;
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (refDist[yy * w + xx] ?? Infinity) <= tolerance) foundScan++;
+    }
+    const coverage = foundRef / refPoints.length, precision = foundScan / Math.ceil(scanPoints.length / 2);
+    const harmonic = coverage + precision > 0 ? 2 * coverage * precision / (coverage + precision) : 0;
+    best = Math.max(best, Math.min(harmonic, coverage, precision + 0.18));
   }
   const score = Math.round(best * 1000) / 1000;
   return { score, matched: score >= OUTLINE_MATCH_THRESHOLD };
+}
+
+export function scoreOutline(scan: Px, reference: Px): OutlineMatch {
+  const distances = inkDistances(scan);
+  return compare(scan, reference, distances, inkPoints(distances));
+}
+
+/** Reuse scan extraction across the entire catalog, including staff-uploaded characters. */
+export function scoreCatalog(scan: Px, selectedId: string, references: readonly { id: string; pixels: Px }[]): OutlineMatch {
+  const distances = inkDistances(scan), points = inkPoints(distances);
+  let selectedScore = 0, bestScore = 0, bestCharacterId = selectedId;
+  for (const reference of references) {
+    const result = compare(scan, reference.pixels, distances, points);
+    if (reference.id === selectedId) selectedScore = result.score;
+    if (result.score > bestScore) { bestScore = result.score; bestCharacterId = reference.id; }
+  }
+  return { score: selectedScore, bestCharacterId, bestScore,
+    matched: selectedScore >= OUTLINE_MATCH_THRESHOLD && !crossCharacterMismatch(selectedId, selectedScore, bestCharacterId, bestScore) };
 }

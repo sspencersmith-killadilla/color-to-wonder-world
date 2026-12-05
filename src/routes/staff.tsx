@@ -165,9 +165,10 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
               <li key={s.id} className="rounded-2xl border border-border p-3">
                 <Thumb url={s.url} size="lg" />
                 <p className="mt-2 font-display text-xl">{s.firstName ?? "No name"} · {labelFor(s.characterId)}</p>
-                {s.reviewReason === "outline-mismatch" && (
+                {s.reviewReason && (
                   <p className="mt-2 flex items-start gap-2 rounded-xl bg-accent/50 p-3 text-sm font-semibold text-accent-foreground">
-                    <TriangleAlert className="mt-0.5 size-5 shrink-0" /> Outline needs review{s.outlineScore !== null ? ` · ${Math.round(s.outlineScore * 100)}% match` : ""}. Check that this is the selected sheet.
+                    <TriangleAlert className="mt-0.5 size-5 shrink-0" />
+                    <span>Outline needs review{s.outlineScore !== null ? ` · ${Math.round(s.outlineScore * 100)}% match` : ""}. {s.reviewReason === "outline-mismatch" ? "Check that this is the selected sheet." : s.reviewReason}</span>
                   </p>
                 )}
                 {multi && <p className="text-sm text-muted-foreground">For {screenName(s.screenId)}</p>}

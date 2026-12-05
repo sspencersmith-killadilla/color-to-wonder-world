@@ -13,7 +13,7 @@ import { demoSvg } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { FRAME, FRAME_INSET, frameSvg } from "@/lib/characters/sheet";
 import { insetCrop, makeCutout, normalizeLighting, warpQuad, type Pt, type Px } from "@/lib/image-processing";
-import { scoreOutline, type OutlineMatch } from "@/lib/outline-match";
+import { crossCharacterMismatch, scoreCatalog, type OutlineMatch } from "@/lib/outline-match";
 import { svgToCanvas } from "@/lib/svg-raster";
 import { checkName, NAME_MAX } from "@/lib/name-filter";
 import { canvasToBase64Png } from "@/lib/svg-raster";
@@ -37,6 +37,8 @@ export const Route = createFileRoute("/scan")({
 
 const OUT_W = 560;
 const OUT_H = Math.round((OUT_W * FRAME.h) / FRAME.w);
+const MATCH_W = 280;
+const MATCH_H = Math.round((MATCH_W * FRAME.h) / FRAME.w);
 const DEFAULT_CORNERS: Pt[] = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
 const RESET_SECONDS = 20;
 
@@ -101,7 +103,8 @@ function ScanPage() {
   const previewRef = useRef<HTMLCanvasElement>(null);
   const submit = useServerFn(submitScan);
   const { screen, character } = Route.useSearch();
-  const { available: characters, query: catalogQuery } = useCatalog(screen);
+  const { available: characters, characters: allCharacters, query: catalogQuery } = useCatalog(screen);
+  const outlineReferences = useRef(new Map<string, { svg: string; pixels: Px }>());
   const appliedSheet = useRef(false);
   useEffect(() => {
     if (appliedSheet.current || !catalogQuery.isSuccess) return;
@@ -164,20 +167,28 @@ function ScanPage() {
   // Compare the actual straightened photo with the selected sheet on this device.
   // No camera photo or reference image is sent to the server.
   useEffect(() => {
-    if (step !== 2 || !source || !def) return;
+    if (step !== 2 || !source || !def || !catalogQuery.isSuccess) return;
     let cancelled = false;
     setOutline(null);
     const id = requestAnimationFrame(() => {
       void (async () => {
         try {
           const quad = corners.map((p) => ({ x: p.x * source.width, y: p.y * source.height }));
-          const photo = warpQuad(toPx(source), quad, OUT_W, OUT_H);
-          const reference = await svgToCanvas(frameSvg(def), OUT_W, OUT_H, "#fff");
+          const photo = warpQuad(toPx(source), quad, MATCH_W, MATCH_H);
+          const references: { id: string; pixels: Px }[] = [];
+          for (const candidate of allCharacters) {
+            if (cancelled) return;
+            const svg = frameSvg(candidate);
+            let cached = outlineReferences.current.get(candidate.id);
+            if (!cached || cached.svg !== svg) {
+              const canvas = await svgToCanvas(svg, MATCH_W, MATCH_H, "#fff");
+              cached = { svg, pixels: insetCrop(toPx(canvas), FRAME_INSET) };
+              outlineReferences.current.set(candidate.id, cached);
+            }
+            references.push({ id: candidate.id, pixels: cached.pixels });
+          }
           if (cancelled) return;
-          const result = scoreOutline(
-            normalizeLighting(insetCrop(photo, FRAME_INSET)),
-            insetCrop(toPx(reference), FRAME_INSET),
-          );
+          const result = scoreCatalog(normalizeLighting(insetCrop(photo, FRAME_INSET)), def.id, references);
           if (!cancelled) setOutline(result);
         } catch {
           // If a reference cannot be rasterized, fail safe to staff review.
@@ -186,13 +197,15 @@ function ScanPage() {
       })();
     });
     return () => { cancelled = true; cancelAnimationFrame(id); };
-  }, [step, source, corners, def]);
+  }, [step, source, corners, def, allCharacters, catalogQuery.isSuccess]);
 
   const launch = async () => {
     if (!cutout.current || !def || !nameCheck.ok || !outline) return;
     setStatus("sending");
     try {
-      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen, outlineScore: outline.score } });
+      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen, outlineScore: outline.score,
+        ...(outline.bestCharacterId && outline.bestScore !== undefined ? { bestCharacterId: outline.bestCharacterId, bestOutlineScore: outline.bestScore } : {}),
+      } });
       setResult(r); setStatus("idle"); setStep(4);
       void QRCode.toDataURL(`${window.location.origin}/keepsake/${r.id}`, { margin: 1, width: 360, color: { dark: "#24324a", light: "#ffffff" } }).then(setKeepQr).catch(() => {});
       setSource(null); straight.current = null;
@@ -275,7 +288,9 @@ function ScanPage() {
               <p role="status" className={`rounded-2xl p-3 text-center font-semibold ${outline.matched ? "bg-success/15 text-foreground" : "bg-accent/50 text-accent-foreground"}`}>
                 {outline.matched
                   ? "Outline matched — this looks like the selected sheet."
-                  : `This doesn't clearly match the ${def?.label ?? "selected"} sheet. You can still launch it; a grown-up will check it first.`}
+                  : def && crossCharacterMismatch(def.id, outline.score, outline.bestCharacterId, outline.bestScore)
+                    ? `This looks more like ${allCharacters.find((c) => c.id === outline.bestCharacterId)?.label ?? "another character"} than ${def?.label ?? "the selected sheet"}. A grown-up will check it first.`
+                    : `This doesn't clearly match the ${def?.label ?? "selected"} sheet. You can still launch it; a grown-up will check it first.`}
               </p>
             )}
             <div className="mt-auto grid grid-cols-2 gap-3">

@@ -34,12 +34,12 @@ export async function signUrls(paths: string[]): Promise<Record<string, string>>
   return out;
 }
 
-export async function insertScan(characterId: string, firstName: string | null, png: Uint8Array, screenId = "main", outlineScore?: number) {
+export async function insertScan(characterId: string, firstName: string | null, png: Uint8Array, screenId = "main", outlineScore?: number, reviewReason?: string) {
   const settings = await getSettings();
   const path = `${crypto.randomUUID()}.png`;
   const up = await supabaseAdmin.storage.from(BUCKET).upload(path, png, { contentType: "image/png" });
   if (up.error) throw new Error(up.error.message);
-  const approved = shouldAutoApprove(settings.approval_mode, outlineScore);
+  const approved = shouldAutoApprove(settings.approval_mode, outlineScore, !!reviewReason);
   const { data: row, error } = await supabaseAdmin.from("scans").insert({
     character_id: characterId,
     first_name: firstName,
@@ -48,7 +48,7 @@ export async function insertScan(characterId: string, firstName: string | null, 
     status: approved ? "approved" : "pending",
     approved_at: approved ? new Date().toISOString() : null,
     outline_score: outlineScore ?? null,
-    review_reason: outlineNeedsReview(outlineScore) ? "outline-mismatch" : null,
+    review_reason: reviewReason ?? (outlineNeedsReview(outlineScore) ? "outline-mismatch" : null),
   }).select("id").single();
   if (error) {
     await supabaseAdmin.storage.from(BUCKET).remove([path]);

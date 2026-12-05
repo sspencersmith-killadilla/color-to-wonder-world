@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { ART_DATA_URL, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
+import { ART_DATA_URL, CHARACTERS, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
+import { crossCharacterMismatch } from "./outline-match";
 import { THEME_IDS } from "./themes";
 import { checkName } from "./name-filter";
 import { worldAreasSchema } from "./world-areas";
@@ -23,6 +24,8 @@ export const submitScan = createServerFn({ method: "POST" })
       pngBase64: z.string().min(100).max(Math.ceil((MAX_PNG_BYTES * 4) / 3) + 8),
       // Real camera scans include the on-device score; template demos omit it.
       outlineScore: z.number().min(0).max(1).optional(),
+      bestCharacterId: z.string().min(1).max(64).optional(),
+      bestOutlineScore: z.number().min(0).max(1).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -33,7 +36,18 @@ export const submitScan = createServerFn({ method: "POST" })
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     if (bytes.length > MAX_PNG_BYTES || !sig.every((b, i) => bytes[i] === b)) throw new Error("Invalid image");
     const screen = await getScreen(data.screenId);
-    return insertScan(data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore);
+    let reviewReason: string | undefined;
+    if (data.outlineScore !== undefined && crossCharacterMismatch(data.characterId, data.outlineScore, data.bestCharacterId, data.bestOutlineScore)) {
+      const catalog = [...CHARACTERS, ...await listCustomCharacters()];
+      const best = catalog.find((c) => c.id === data.bestCharacterId);
+      if (best) {
+        const selected = catalog.find((c) => c.id === data.characterId);
+        reviewReason = `Looks like ${best.label}, but ${selected?.label ?? "another character"} was selected.`;
+      } else {
+        reviewReason = "Another character scored higher; check the selected sheet.";
+      }
+    }
+    return insertScan(data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason);
   });
 
 // The TV: approved characters + display settings. Only public-safe fields.

@@ -179,7 +179,7 @@ Only sheets available in the currently selected world appear on the scanner and 
    - Decrease it if faint outlines or pale colors disappear.
 6. Adjust **Color Vibrancy** to restore washed-out colors. Start low; too much can make colors unnatural.
 7. Check that the surrounding page is gone but the character remains complete.
-8. Read the sheet check. **Outline matched** means the photographed dark lines overlap the selected sheet. **Outline needs review** means the photo may show a different sheet, the wrong character was selected, or the crop/lighting made the lines hard to compare. You can still launch it; staff will check it before it appears.
+8. Read the sheet check. **Outline matched** means the photographed strokes match the selected sheet. The tablet separates neutral dark stroke edges from colored fills and checks the full character catalog, including staff-added characters. A different character that matches confidently and substantially better is suggested for staff review; the selection is never changed automatically. Unclear matches also wait for staff, even with approval mode off. You can still launch it; no camera photo leaves the tablet.
 9. Tap **Looks good**.
 
 The cleaner removes paper connected to the outside of the drawing. White areas enclosed by a dark outline, such as an uncolored belly or window, normally stay white. Tiny disconnected specks are removed as background noise.
@@ -232,6 +232,8 @@ When approval mode is on, new drawings wait in **Approval queue**.
 - Tap **Reject** to delete it permanently and expire its keepsake.
 
 When approval mode is off, submissions whose outlines match the selected sheet are approved automatically. A photo that does not match still waits in the queue with an **Outline needs review** warning, even when approval mode is off. Check the thumbnail and character choice before approving or rejecting it.
+
+The warning may say **Looks like Songbird, but Friendly Dragon was selected.** This is a suggested outline match, not a guarantee. Check the drawing before approving; approval keeps its selected character and movement. Heavy black coloring, faint printing, shadows, or poor alignment may cause a correct sheet to need review. The stricter check applies to new submissions, not ones already approved.
 
 ### On the TV now
 
