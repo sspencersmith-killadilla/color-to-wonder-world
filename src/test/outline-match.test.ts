@@ -108,14 +108,39 @@ describe("strict outline matching", () => {
     expect(result.matched).toBe(false);
   });
   it("holds a better-character match even when the selected score passes", () => {
-    const wrong = crossCharacterMismatch("dragon", 0.81, "bird", 0.93);
+    const wrong = crossCharacterMismatch("dragon", 0.91, "bird", 0.96);
     expect(wrong).toBe(true);
-    expect(shouldAutoApprove(false, 0.81, wrong)).toBe(false);
+    expect(shouldAutoApprove(false, 0.91, wrong)).toBe(false);
   });
   it("does not accuse a character on an ambiguous near-tie", () => {
-    expect(crossCharacterMismatch("dragon", 0.86, "bird", 0.90)).toBe(false);
+    expect(crossCharacterMismatch("dragon", 0.94, "bird", 0.96)).toBe(false);
   });
   it("does not suggest a weak alternative", () => {
     expect(crossCharacterMismatch("dragon", 0.2, "bird", 0.65)).toBe(false);
+  });
+  it("holds an 89% match even with automatic approval enabled", () => {
+    expect(shouldAutoApprove(false, 0.89)).toBe(false);
+    expect(shouldAutoApprove(false, 0.9)).toBe(true);
+  });
+  it("flags a confident alternative four percentage points better", () => {
+    expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.94)).toBe(true);
+    expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.939)).toBe(false);
+  });
+  it("holds matching strokes with substantial colored content outside the character", () => {
+    const scan = rectangle();
+    for (let y = 2; y < 10; y++) for (let x = 2; x < 70; x++) {
+      const i = (y * scan.width + x) * 4;
+      scan.data[i] = 20; scan.data[i + 1] = 40; scan.data[i + 2] = 120;
+    }
+    expect(scoreOutline(scan, rectangle()).matched).toBe(false);
+  });
+  it("rejects a missing local detail that a global overlap would overlook", () => {
+    const reference = rectangle(), scan = rectangle();
+    for (let y = 21; y < 29; y++) for (let x = 21; x < 29; x++) {
+      if (x !== 21 && x !== 28 && y !== 21 && y !== 28) continue;
+      const i = (y * reference.width + x) * 4;
+      reference.data[i] = 0; reference.data[i + 1] = 0; reference.data[i + 2] = 0;
+    }
+    expect(scoreOutline(scan, reference).matched).toBe(false);
   });
 });

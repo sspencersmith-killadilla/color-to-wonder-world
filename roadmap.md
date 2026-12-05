@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Tighten overall, local-detail and exterior-color matching; verify review routing
 - [x] Refine neutral-stroke outline matching and cross-check the full catalog
 - [x] Verify mismatches stay pending and staff see the suggested character
 - [x] Move scan QR codes onto printed/downloaded sheets, preselect character and screen, and remove TV QR

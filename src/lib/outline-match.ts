@@ -1,7 +1,7 @@
 import type { Px } from "./image-processing";
 
-export const OUTLINE_MATCH_THRESHOLD = 0.8;
-export const OUTLINE_BEST_MATCH_MARGIN = 0.08;
+export const OUTLINE_MATCH_THRESHOLD = 0.9;
+export const OUTLINE_BEST_MATCH_MARGIN = 0.04;
 
 export interface OutlineMatch {
   score: number;
@@ -77,20 +77,80 @@ function inkPoints(dist: Float32Array): number[] {
   return points;
 }
 
-/** Balanced overlap penalizes unrelated strokes in the template's negative space. */
-function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: number[]): OutlineMatch {
+/** Exterior paper, using the closed printed outline as a barrier. */
+function exteriorPaper(reference: Px): Uint8Array {
+  const { width: w, height: h, data } = reference;
+  const wall = new Uint8Array(w * h);
+  for (let p = 0; p < wall.length; p++) {
+    const i = p * 4;
+    const r = data[i] ?? 255, g = data[i + 1] ?? 255, b = data[i + 2] ?? 255;
+    if ((data[i + 3] ?? 0) < 128 || Math.max(r, g, b) > 150) continue;
+    const x = p % w, y = Math.floor(p / w);
+    // Close single-pixel gaps, without filling the character's surrounding paper.
+    for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) {
+      for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) wall[yy * w + xx] = 1;
+    }
+  }
+  const exterior = new Uint8Array(w * h), queue: number[] = [];
+  const seed = (p: number) => {
+    if (!wall[p] && !exterior[p]) { exterior[p] = 1; queue.push(p); }
+  };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  for (let index = 0; index < queue.length; index++) {
+    const p = queue[index];
+    if (p === undefined) continue;
+    if (p % w > 0) seed(p - 1);
+    if (p % w < w - 1) seed(p + 1);
+    if (p >= w) seed(p - w);
+    if (p < w * (h - 1)) seed(p + w);
+  }
+  return exterior;
+}
+
+function coloredPoints(scan: Px): number[] {
+  const points: number[] = [];
+  for (let p = 0; p < scan.width * scan.height; p += 2) {
+    const i = p * 4;
+    const r = scan.data[i] ?? 255, g = scan.data[i + 1] ?? 255, b = scan.data[i + 2] ?? 255;
+    if ((scan.data[i + 3] ?? 0) >= 128 && Math.min(r, g, b) < 225 && Math.max(r, g, b) - Math.min(r, g, b) > 35) points.push(p);
+  }
+  return points;
+}
+
+/** Require overall precision, coverage, every substantial region, and clean negative space. */
+function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: number[], colorPoints: number[]): OutlineMatch {
   if (scan.width !== reference.width || scan.height !== reference.height || scan.width < 2 || scan.height < 2) return { score: 0, matched: false };
   const { width: w, height: h } = scan;
   const refDist = inkDistances(reference), refPoints = inkPoints(refDist);
   if (refPoints.length < 20 || scanPoints.length < 20) return { score: 0, matched: false };
+  const exterior = colorPoints.length >= 20 ? exteriorPaper(reference) : null;
+  let minX = w, minY = h, maxX = 0, maxY = 0;
+  for (const p of refPoints) {
+    const x = p % w, y = Math.floor(p / w);
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  const regionOf = (p: number) => {
+    const x = p % w, y = Math.floor(p / w);
+    return Math.min(2, Math.floor(3 * (y - minY) / (maxY - minY + 1))) * 3 +
+      Math.min(2, Math.floor(3 * (x - minX) / (maxX - minX + 1)));
+  };
+  const regionTotals = new Uint32Array(9);
+  const regions = refPoints.map((p) => { const region = regionOf(p); regionTotals[region] = (regionTotals[region] ?? 0) + 1; return region; });
   const tolerance = Math.max(1.5, Math.min(w, h) / 180);
   const reach = Math.max(4, Math.round(Math.min(w, h) / 80));
   let best = 0;
   for (let dy = -reach; dy <= reach; dy += 2) for (let dx = -reach; dx <= reach; dx += 2) {
     let foundRef = 0, foundScan = 0;
-    for (const p of refPoints) {
+    const regionMatches = new Uint32Array(9);
+    for (let index = 0; index < refPoints.length; index++) {
+      const p = refPoints[index], region = regions[index];
+      if (p === undefined || region === undefined) continue;
       const x = p % w, y = (p - x) / w, xx = x + dx, yy = y + dy;
-      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (scanDist[yy * w + xx] ?? Infinity) <= tolerance) foundRef++;
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (scanDist[yy * w + xx] ?? Infinity) <= tolerance) {
+        foundRef++; regionMatches[region] = (regionMatches[region] ?? 0) + 1;
+      }
     }
     for (let i = 0; i < scanPoints.length; i += 2) {
       const p = scanPoints[i];
@@ -100,7 +160,19 @@ function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: nu
     }
     const coverage = foundRef / refPoints.length, precision = foundScan / Math.ceil(scanPoints.length / 2);
     const harmonic = coverage + precision > 0 ? 2 * coverage * precision / (coverage + precision) : 0;
-    best = Math.max(best, Math.min(harmonic, coverage, precision + 0.18));
+    let weakestRegion = 1;
+    for (let region = 0; region < 9; region++) {
+      const total = regionTotals[region] ?? 0;
+      if (total >= Math.max(12, refPoints.length * 0.025)) weakestRegion = Math.min(weakestRegion, (regionMatches[region] ?? 0) / total);
+    }
+    let outsideColors = 0;
+    if (exterior) for (const p of colorPoints) {
+      const x = p % w, y = Math.floor(p / w), xx = x - dx, yy = y - dy;
+      const target = yy * w + xx;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h || (exterior[target] && (refDist[target] ?? Infinity) > tolerance)) outsideColors++;
+    }
+    const cleanSpace = exterior ? 1 - outsideColors / colorPoints.length : 1;
+    best = Math.max(best, Math.min(harmonic, coverage, precision, weakestRegion + 0.1, cleanSpace));
   }
   const score = Math.round(best * 1000) / 1000;
   return { score, matched: score >= OUTLINE_MATCH_THRESHOLD };
@@ -108,15 +180,15 @@ function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: nu
 
 export function scoreOutline(scan: Px, reference: Px): OutlineMatch {
   const distances = inkDistances(scan);
-  return compare(scan, reference, distances, inkPoints(distances));
+  return compare(scan, reference, distances, inkPoints(distances), coloredPoints(scan));
 }
 
 /** Reuse scan extraction across the entire catalog, including staff-uploaded characters. */
 export function scoreCatalog(scan: Px, selectedId: string, references: readonly { id: string; pixels: Px }[]): OutlineMatch {
-  const distances = inkDistances(scan), points = inkPoints(distances);
+  const distances = inkDistances(scan), points = inkPoints(distances), colors = coloredPoints(scan);
   let selectedScore = 0, bestScore = 0, bestCharacterId = selectedId;
   for (const reference of references) {
-    const result = compare(scan, reference.pixels, distances, points);
+    const result = compare(scan, reference.pixels, distances, points, colors);
     if (reference.id === selectedId) selectedScore = result.score;
     if (result.score > bestScore) { bestScore = result.score; bestCharacterId = reference.id; }
   }

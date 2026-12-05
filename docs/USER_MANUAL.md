@@ -235,6 +235,8 @@ When approval mode is off, submissions whose outlines match the selected sheet a
 
 The warning may say **Looks like Songbird, but Friendly Dragon was selected.** This is a suggested outline match, not a guarantee. Check the drawing before approving; approval keeps its selected character and movement. Heavy black coloring, faint printing, shadows, or poor alignment may cause a correct sheet to need review. The stricter check applies to new submissions, not ones already approved.
 
+Automatic approval now requires at least a **90% strict match**. The check requires both matching expected lines and few unrelated strokes, checks individual parts of the drawing so missing details cannot be hidden by a matching body, and checks for substantial colored content outside the printed outline. A confident alternative only four percentage points better also triggers review. This deliberately favors staff review over letting uncertain photos onto a TV; correctly colored sheets may need review too. This is an outline check, not a guarantee about image content.
+
 ### On the TV now
 
 For each listed approved drawing, staff can:
