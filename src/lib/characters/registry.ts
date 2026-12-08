@@ -39,7 +39,7 @@ export const CHARACTERS: CharacterDef[] = [
     palettes: [["#c9d1dc", "#2f6bff", "#ff4d4d", "#ffcc33", "#eef2f7"], ["#b8c0cc", "#2e9e5b", "#ffcc33", "#8a5a2b", "#f5f7fa"]] },
   { id: "princess", short: "Princess", label: "Royal Princess", zone: "kingdom", motion: "princess", artKey: "princess", size: 0.13, emoji: "👑",
     palettes: [["#ff7eb6", "#ff4f9a", "#ffd23f", "#7a4b2a", "#ffd9b8"], ["#9b7bff", "#6f4bff", "#ffd23f", "#f2c14e", "#f1c7a1"]] },
-  { id: "dragon", short: "Dragon", label: "Friendly Dragon", zone: "kingdom", motion: "dragon", artKey: "dragon", size: 0.15, emoji: "🐉",
+  { id: "dragon", short: "Dragon", label: "Friendly Dragon", zone: "sky", motion: "dragon", artKey: "dragon", size: 0.15, emoji: "🐉",
     palettes: [["#4cc66b", "#ff9f40", "#fff0a8", "#ffcc33"], ["#8e6bff", "#ff6fa8", "#ffe1f0", "#ffd23f"]] },
 ];
 

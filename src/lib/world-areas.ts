@@ -29,9 +29,9 @@ export function parseWorldAreas(value: unknown): WorldAreas | null {
   const result = worldAreasSchema.safeParse(value);
   return result.success ? result.data : null;
 }
-/** Flying motions share the remaining flight area; walkers and swimmers never cross habitats. */
+/** Habitat comes from the assigned zone, never the animation; sky and space can share a flight area. */
 export function characterArea(def: Pick<CharacterDef, "motion" | "zone">, areas: WorldAreas | null): ZoneId | null {
-  const zone = def.motion === "dragon" ? "sky" : def.zone;
+  const zone = def.zone;
   if (!areas || areas[zone]) return zone;
   if (zone === "space" && areas.sky) return "sky";
   if (zone === "sky" && areas.space) return "space";
@@ -75,8 +75,10 @@ export function actorBounds(areas: WorldAreas, zone: ZoneId, height: number, act
   if (drawn !== null) {
     // Flyers and swimmers weave along the drawn path, within a small lane around it.
     const lane = Math.min(actorHeight * 0.6, (band.bottom - band.top) * height / 4);
-    const c = Math.max(actorHeight / 2, Math.min(height - actorHeight / 2, drawn * height));
-    return { top: Math.max(actorHeight / 2, c - lane), bottom: Math.min(height - actorHeight / 2, c + lane) };
+    const min = band.top * height + actorHeight / 2;
+    const max = Math.max(min, band.bottom * height - actorHeight / 2);
+    const c = Math.max(min, Math.min(max, drawn * height));
+    return { top: Math.max(min, c - lane), bottom: Math.min(max, c + lane) };
   }
   const margin = Math.min(actorHeight / 2 + height * 0.02, (band.bottom - band.top) * height / 2);
   return { top: band.top * height + margin, bottom: band.bottom * height - margin };

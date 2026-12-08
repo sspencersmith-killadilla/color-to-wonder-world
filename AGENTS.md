@@ -30,7 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Crowd avoidance uses pure helpers in `src/lib/crowd-spacing.ts`; the engine smooths offsets independently of cruise velocities and animation poses, resolves shared habitats, and clamps walking depth around drawn paths. Why: spacing stays testable without suppressing character animation.
+- Crowd avoidance uses pure `src/lib/crowd-spacing.ts` helpers and smoothed offsets separate from velocity/poses. Why: testable spacing preserves animation.
+- Assigned zones, not motions, control habitat bounds and depth; only walkers pin feet to paths. Why: flying poses must not reclassify ground characters.
 - Characters live in `src/lib/characters/registry.ts` (+ line art in `art.ts`); add a character by adding an entry and art, reusing or adding a `MotionId` in `src/components/world/engine.ts`. Why: phases add characters/themes without restructuring.
 - All scan image processing is pure functions in `src/lib/image-processing.ts`, run in the browser. Why: no AI/paid services; testable.
 - Real scans use neutral stroke edges with strict precision, regional coverage and exterior-color checks in `src/lib/outline-match.ts`, cross-checked against the full merged catalog; low scores or a confident better character set `review_reason` and stay pending even with approval mode off. Why: partial matches and unrelated content must not auto-pass, without uploading camera photos.

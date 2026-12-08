@@ -23,13 +23,26 @@ describe("uploaded world areas", () => {
   });
   it("all space also accommodates birds and dragons", () => {
     expect(offered("space")).toEqual(["rocket", "planet", "bird", "dragon"]);
-    expect(characterArea({ zone: "kingdom", motion: "dragon" }, preset("space"))).toBe("space");
+    expect(characterArea({ zone: "sky", motion: "dragon" }, preset("space"))).toBe("space");
   });
   it("land and sky exclude sea and place walkers' feet on the marked line", () => {
     expect(offered("land-sky")).not.toContain("fish");
     const b = actorBounds(preset("land-sky"), "kingdom", 1000, 100);
     expect(b.top + 50).toBe(850);
     expect(b.bottom).toBe(b.top);
+  });
+  it("never turns an assigned ground character into a sky character because of its motion", () => {
+    for (const motion of ["bird", "dragon", "rocket", "swim"] as const) {
+      expect(characterArea({ zone: "kingdom", motion }, null)).toBe("kingdom");
+      expect(characterArea({ zone: "kingdom", motion }, preset("land"))).toBe("kingdom");
+      expect(characterArea({ zone: "kingdom", motion }, preset("sky"))).toBeNull();
+    }
+  });
+  it("keeps a freehand flying path inside its assigned band even at the band edge", () => {
+    const a = { ...CLASSIC_AREAS, paths: { sky: Array(PATH_SAMPLES).fill(0.99) as number[] } };
+    const bounds = actorBounds(a, "sky", 1000, 100, 0.5);
+    expect(bounds.top).toBeGreaterThanOrEqual(300);
+    expect(bounds.bottom).toBeLessThanOrEqual(550);
   });
   it("custom combinations preserve individually marked ranges", () => {
     const a = { ...preset("sea"), sky: { top: 0, bottom: 0.3 }, ocean: { top: 0.3, bottom: 1 } };

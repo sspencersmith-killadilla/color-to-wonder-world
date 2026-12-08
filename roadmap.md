@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Keep all animation choices within assigned habitats, including hovering over drawn ground paths
+- [x] Test habitat boundaries and verify live animation
 - [x] Improve personal space, walking lanes, courtesy turns, and spaced arrivals
 - [x] Verify live desktop/mobile animation and test 35-character dispersion and drawn-path boundaries
 - [x] Fix preview-printed QR destinations and verify public scanner access
