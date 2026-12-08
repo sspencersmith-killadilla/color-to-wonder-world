@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Improve personal space, walking lanes, courtesy turns, and spaced arrivals
+- [x] Verify live desktop/mobile animation and test 35-character dispersion and drawn-path boundaries
 - [x] Fix preview-printed QR destinations and verify public scanner access
 - [x] Tighten overall, local-detail and exterior-color matching; verify review routing
 - [x] Refine neutral-stroke outline matching and cross-check the full catalog

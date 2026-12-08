@@ -3,6 +3,7 @@
 import type { CharacterDef } from "@/lib/characters/registry";
 import { getTheme, type ThemeDef } from "@/lib/themes";
 import { chime } from "./sound";
+import { leastCrowdedPosition, separationForce } from "@/lib/crowd-spacing";
 import { actorBounds, characterArea, type WorldAreas } from "@/lib/world-areas";
 
 type Img = HTMLImageElement | HTMLCanvasElement;
@@ -11,6 +12,7 @@ type Mode = "walk" | "pose" | "hop" | "wave" | "spin" | "cheer" | "fly" | "low" 
 interface Actor {
   id: string; def: CharacterDef; img: Img | null; name: string | null; isSample: boolean; born: number;
   x: number; y: number; vx: number; vy: number; baseY: number; targetY: number;
+  avoidX: number; avoidY: number; lane: number;
   h: number; w: number; dir: 1 | -1; phase: number; angle: number;
   mode: Mode; modeT: number; nextMode: number;
   tapSpin: number; showName: number; arrive: number; pop: number;
@@ -430,6 +432,7 @@ export class WorldEngine {
     const a: Actor = {
       id: opts.id, def, img: opts.img, name: opts.name, isSample: opts.isSample, born: performance.now(),
       x: rand(W * 0.1, W * 0.9), y: 0, vx: 0, vy: 0, baseY: 0, targetY: 0, h: 0, w: 0, dir: Math.random() < 0.5 ? 1 : -1,
+      avoidX: 0, avoidY: 0, lane: (this.actors.filter((p) => characterArea(p.def, this.areas) === "kingdom" && !p.leaving).length % 3 - 1) * 8,
       phase: rand(0, 6.28), angle: 0, mode: "walk", modeT: 0, nextMode: rand(4, 9), tapSpin: 0, showName: 0,
       arrive: opts.arrive ? 10 : 0, pop: opts.arrive ? 0 : 1, leaving: false, alpha: 1, cooldown: rand(3, 10), meetCd: rand(2, 6), puffT: rand(4, 9), orbit: null,
     };
@@ -437,7 +440,7 @@ export class WorldEngine {
     const m = def.motion;
     if (m === "swim") { a.baseY = rand(Z.oceanTop + a.h * 0.7, Z.oceanBot - a.h * 0.6); a.vx = a.dir * rand(40, 70); }
     else if (m === "rocket") { a.baseY = rand(Z.spaceTop + a.h, Z.spaceBot); a.vx = a.dir * rand(70, 100); a.vy = rand(-25, 25); }
-    else if (m === "planet") { a.baseY = rand(Z.spaceTop + a.h * 0.6, Z.spaceBot); a.vx = a.dir * rand(6, 12); a.x = this.spacedX(a); }
+    else if (m === "planet") { a.baseY = rand(Z.spaceTop + a.h * 0.6, Z.spaceBot); a.vx = a.dir * rand(6, 12); }
     else if (m === "bird") { a.baseY = rand(Z.skyTop + a.h * 0.5, Z.skyBot - a.h * 0.3); a.vx = a.dir * rand(60, 90); }
     else if (m === "dragon") { a.baseY = rand(Z.skyTop + a.h * 0.4, Z.skyBot - a.h * 0.2); a.vx = a.dir * rand(45, 65); a.mode = "fly"; }
     else { a.baseY = rand(Z.groundTop, Z.groundBot); a.vx = a.dir * rand(28, 42); }
@@ -446,6 +449,17 @@ export class WorldEngine {
       const bounds = actorBounds(this.areas, zone, this.H, a.h, a.x / this.W);
       a.baseY = rand(bounds.top, bounds.bottom);
     }
+    a.vx *= rand(0.85, 1.15);
+    const walking = zone === "kingdom";
+    const neighbors = this.actors.filter((p) => !p.leaving && characterArea(p.def, this.areas) === zone)
+      .map((p) => ({ ...p, y: p.baseY }));
+    const candidates = Array.from({ length: 24 }, (_, i) => {
+      const x = a.w / 2 + (W - a.w) * ((i + 0.5) / 24);
+      const bounds = this.roamingBounds(a, x);
+      return { x, y: bounds.top + (bounds.bottom - bounds.top) * ((i % 5) / 4) };
+    });
+    const position = leastCrowdedPosition(candidates, neighbors, a, walking);
+    a.x = position.x; a.baseY = position.y;
     a.targetY = a.baseY; a.y = a.baseY;
     this.actors.push(a);
     this.actors.sort((p, q) => this.layer(p) - this.layer(q) || p.baseY - q.baseY);
@@ -463,15 +477,23 @@ export class WorldEngine {
     return m === "planet" ? 0 : m === "rocket" ? 1 : m === "bird" ? 2 : m === "dragon" ? 4 : m === "swim" ? 5 : 3;
   }
 
-  private spacedX(a: Actor) {
-    const planets = this.actors.filter((p) => p.def.motion === "planet");
-    let best = a.x, bestD = -1;
-    for (let i = 0; i < 12; i++) {
-      const x = rand(this.W * 0.08, this.W * 0.92);
-      const d = Math.min(...planets.map((p) => Math.abs(p.x - x)), 1e9);
-      if (d > bestD) { bestD = d; best = x; }
+  private roamingBounds(a: Actor, x = a.x) {
+    const zone = characterArea(a.def, this.areas);
+    if (this.areas && zone) {
+      const bounds = actorBounds(this.areas, zone, this.H, a.h, x / this.W);
+      if (zone !== "kingdom") return bounds;
+      const band = this.areas.kingdom;
+      const feet = bounds.top + a.h / 2;
+      const laneFeet = Math.max(Math.max(a.h, (band?.top ?? 0) * this.H),
+        Math.min(Math.min(this.H, (band?.bottom ?? 1) * this.H), feet + a.lane));
+      const center = Math.max(a.h / 2, laneFeet - a.h / 2);
+      return { top: center, bottom: center };
     }
-    return best;
+    const Z = this.Z;
+    if (zone === "kingdom") return { top: Z.groundTop, bottom: Z.groundBot };
+    if (zone === "ocean") return { top: Z.oceanTop + a.h * 0.7, bottom: Z.oceanBot - a.h * 0.6 };
+    if (zone === "space") return { top: Z.spaceTop + a.h * 0.6, bottom: Z.spaceBot };
+    return { top: Z.skyTop + a.h * 0.5, bottom: a.mode === "low" ? Z.horizon - a.h * 0.2 : Z.skyBot - a.h * 0.2 };
   }
 
   remove(id: string) {
@@ -539,7 +561,7 @@ export class WorldEngine {
       }
       const m = a.def.motion;
       const zone = characterArea(a.def, this.areas);
-      const bounds = this.areas && zone ? actorBounds(this.areas, zone, this.H, a.h, a.x / this.W) : null;
+      const bounds = this.areas && zone ? this.roamingBounds(a) : null;
       const roam = () => bounds ? rand(bounds.top, bounds.bottom) : rand(Z.oceanTop + a.h * 0.7, Z.oceanBot - a.h * 0.6);
       if (m === "swim") {
         a.x += a.vx * dt;
@@ -620,39 +642,58 @@ export class WorldEngine {
         a.y = a.baseY - walkBounce - Math.max(0, hop);
       }
     }
-    // gentle separation within each zone
+    // Predictive personal space, smoothed independently of swimming/flapping/walking poses.
+    const forces = new Map<Actor, { x: number; y: number }>();
+    for (const a of this.actors) forces.set(a, { x: 0, y: 0 });
     for (let i = 0; i < this.actors.length; i++) {
-      const a = this.actors[i]!; if (a.leaving || a.orbit) continue;
+      const a = this.actors[i]; if (!a || a.leaving || a.orbit) continue;
+      const zone = characterArea(a.def, this.areas);
       for (let j = i + 1; j < this.actors.length; j++) {
-        const b = this.actors[j]!; if (b.leaving || b.orbit || a.def.zone !== b.def.zone) continue;
-        const groundA = a.def.zone === "kingdom" && a.def.motion !== "dragon";
-        const groundB = b.def.zone === "kingdom" && b.def.motion !== "dragon";
-        if (groundA !== groundB) continue;
-        const min = a.def.motion === "planet" && b.def.motion === "planet" ? (a.w + b.w) * 1.2 : (a.w + b.w) * 0.42;
-        const dx = b.x - a.x, dy = groundA ? 0 : b.baseY - a.baseY;
-        const d = Math.hypot(dx, dy) || 0.01;
-        if (d < min) {
-          const push = (min - d) * dt * 0.8;
-          a.x -= (dx / d) * push; b.x += (dx / d) * push;
-          if (!groundA) { a.baseY -= (dy / d) * push * 0.5; b.baseY += (dy / d) * push * 0.5; }
-          if (a.def.motion === "planet" && b.def.motion === "planet" && Math.sign(a.vx) === Math.sign(b.vx)) b.vx = -b.vx;
+        const b = this.actors[j]; if (!b || b.leaving || b.orbit || characterArea(b.def, this.areas) !== zone) continue;
+        const walking = zone === "kingdom";
+        const force = separationForce({ ...a, y: a.def.motion === "rocket" ? a.y : a.baseY },
+          { ...b, y: b.def.motion === "rocket" ? b.y : b.baseY }, walking);
+        const fa = forces.get(a), fb = forces.get(b);
+        if (fa && fb) { fa.x -= force.x; fa.y -= force.y; fb.x += force.x; fb.y += force.y; }
+        // Walkers greet and turn away rather than repeatedly marching through one another.
+        const dx = b.x - a.x;
+        if (walking && dx * (b.vx - a.vx) < 0 && Math.abs(dx) < (a.w + b.w) * 0.72
+          && a.meetCd <= 0 && b.meetCd <= 0 && a.mode === "walk" && b.mode === "walk") {
+          const direction = dx === 0 ? (a.id < b.id ? 1 : -1) : Math.sign(dx);
+          a.vx = -direction * Math.abs(a.vx); b.vx = direction * Math.abs(b.vx);
+          for (const p of [a, b]) { p.mode = "wave"; p.modeT = 1.2; p.meetCd = 6; }
         }
       }
     }
     for (const a of this.actors) {
-      if (a.leaving) continue;
-      const zone = characterArea(a.def, this.areas);
-      if (this.areas && zone) {
-        const b = actorBounds(this.areas, zone, this.H, a.h, a.x / this.W);
-        const clamp = (v: number) => Math.max(b.top, Math.min(b.bottom, v));
-        if (zone === "kingdom") { a.baseY = a.targetY = b.top; a.y = Math.max(a.h / 2, Math.min(b.top, a.y)); }
-        else {
-          if (a.def.motion === "rocket" && (a.y < b.top || a.y > b.bottom)) { a.vy = a.y < b.top ? Math.abs(a.vy) : -Math.abs(a.vy); a.orbit = null; }
-          a.baseY = clamp(a.baseY); a.targetY = clamp(a.targetY); a.y = clamp(a.y);
-        }
+      if (a.leaving || a.orbit) continue;
+      const force = forces.get(a);
+      const ease = 1 - Math.exp(-dt * 5);
+      a.avoidX += (Math.max(-80, Math.min(80, force?.x ?? 0)) - a.avoidX) * ease;
+      a.avoidY += (Math.max(-60, Math.min(60, force?.y ?? 0)) - a.avoidY) * ease;
+      a.x += a.avoidX * dt;
+      const shiftY = a.avoidY * dt;
+      a.baseY += shiftY; a.targetY += shiftY; a.y += shiftY;
+      if (a.def.motion !== "rocket" && a.def.motion !== "bird") {
+        a.x = Math.max(a.w / 2, Math.min(W - a.w / 2, a.x));
       }
-      if (a.def.motion !== "rocket" && a.def.motion !== "knight" && a.def.motion !== "princess") a.dir = a.vx >= 0 ? 1 : -1;
+      const zone = characterArea(a.def, this.areas);
+      const b = this.roamingBounds(a);
+      const clamp = (v: number) => Math.max(b.top, Math.min(b.bottom, v));
+      if (zone === "kingdom" && this.areas) {
+        const bounce = a.baseY - a.y;
+        a.baseY = a.targetY = b.top;
+        a.y = Math.max(a.h / 2, b.top - bounce);
+      } else {
+        if (a.def.motion === "rocket" && (a.y < b.top || a.y > b.bottom)) a.vy = a.y < b.top ? Math.abs(a.vy) : -Math.abs(a.vy);
+        a.baseY = clamp(a.baseY); a.targetY = clamp(a.targetY);
+        // Preserve built-in bobbing; uploaded worlds must keep the whole actor in its marked band.
+        if (this.areas || a.def.motion === "rocket") a.y = clamp(a.y);
+      }
+      if (a.def.motion !== "rocket" && a.mode !== "wave") a.dir = a.vx >= 0 ? 1 : -1;
     }
+    // Depth order follows current walking lanes, not only the order characters arrived.
+    this.actors.sort((p, q) => this.layer(p) - this.layer(q) || p.baseY - q.baseY);
     // remove actors that have left the screen
     this.actors = this.actors.filter((a) => {
       const gone = a.leaving && (a.alpha <= 0 || a.x < -a.w * 2 || a.x > this.W + a.w * 2);
