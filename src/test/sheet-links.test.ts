@@ -6,6 +6,14 @@ describe("Printed sheet scanner links", () => {
     expect(sheetScanUrl("https://id-preview--83245c73-328d-421d-b8dc-2ebd204e2914.lovable.app", "dragon", "story-room"))
       .toBe("https://storyworldlive.shrinkify.org/scan?character=dragon&screen=story-room");
   });
+  it("sends sheets printed on the published Lovable address to the custom domain", () => {
+    expect(sheetScanUrl("https://color-to-wonder-world.lovable.app", "fish", "main"))
+      .toBe("https://storyworldlive.shrinkify.org/scan?character=fish&screen=main");
+  });
+  it("keeps custom-domain sheets on the secure public scanner", () => {
+    expect(sheetScanUrl("http://storyworldlive.shrinkify.org", "dragon", "story-room"))
+      .toBe("https://storyworldlive.shrinkify.org/scan?character=dragon&screen=story-room");
+  });
   it("selects the printed character", () => {
     const url = new URL(sheetScanUrl("https://library.example.org", "dragon"));
     expect(scanSearch(Object.fromEntries(url.searchParams)).character).toBe("dragon");

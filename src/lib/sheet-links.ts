@@ -1,8 +1,12 @@
-/** Preview sheets must link to the public site, not the editor's sign-in wall.
+/** This installation's Lovable sheets must link to its public custom domain.
  * Other origins stay unchanged so self-hosted copies remain independent. */
 export function sheetScanUrl(origin: string, character: string, screen = "main"): string {
   const url = new URL("/scan", origin);
-  if (url.hostname === "id-preview--83245c73-328d-421d-b8dc-2ebd204e2914.lovable.app") {
+  if (
+    url.hostname === "id-preview--83245c73-328d-421d-b8dc-2ebd204e2914.lovable.app" ||
+    url.hostname === "color-to-wonder-world.lovable.app" ||
+    url.hostname === "storyworldlive.shrinkify.org"
+  ) {
     url.host = "storyworldlive.shrinkify.org";
     url.protocol = "https:";
   }
