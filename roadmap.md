@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Fix preview-printed QR destinations and verify public scanner access
 - [x] Tighten overall, local-detail and exterior-color matching; verify review routing
 - [x] Refine neutral-stroke outline matching and cross-check the full catalog
 - [x] Verify mismatches stay pending and staff see the suggested character
@@ -17,5 +18,5 @@
 - [x] Limit characters to certain worlds (TV, scanner, sheets)
 - [x] Polished, trustworthy home page
 - [x] Take-home keepsake QR on scan success (link expires at nightly cleanup)
-- [ ] storyworldlive.shrinkify.org: DNS written, waiting for it to go live
+- [x] storyworldlive.shrinkify.org: public scanner verified live without sign-in
 - [x] Real iPhone photos of correct sheets scored low (43%); matcher now aligns each region of the sheet separately

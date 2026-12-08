@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { scanSearch, sheetScanUrl } from "@/lib/sheet-links";
 
 describe("Printed sheet scanner links", () => {
+  it("sends preview-printed sheets to the public scanner without losing their character or room", () => {
+    expect(sheetScanUrl("https://id-preview--83245c73-328d-421d-b8dc-2ebd204e2914.lovable.app", "dragon", "story-room"))
+      .toBe("https://storyworldlive.shrinkify.org/scan?character=dragon&screen=story-room");
+  });
   it("selects the printed character", () => {
     const url = new URL(sheetScanUrl("https://library.example.org", "dragon"));
     expect(scanSearch(Object.fromEntries(url.searchParams)).character).toBe("dragon");

@@ -1,6 +1,11 @@
-/** Printed links use the printing browser's origin so self-hosted copies stay local. */
+/** Preview sheets must link to the public site, not the editor's sign-in wall.
+ * Other origins stay unchanged so self-hosted copies remain independent. */
 export function sheetScanUrl(origin: string, character: string, screen = "main"): string {
   const url = new URL("/scan", origin);
+  if (url.hostname === "id-preview--83245c73-328d-421d-b8dc-2ebd204e2914.lovable.app") {
+    url.host = "storyworldlive.shrinkify.org";
+    url.protocol = "https:";
+  }
   url.searchParams.set("character", character);
   url.searchParams.set("screen", screen);
   return url.toString();
