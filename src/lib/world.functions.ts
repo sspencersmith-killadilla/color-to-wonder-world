@@ -363,3 +363,22 @@ export const deleteCity = createServerFn({ method: "POST" })
 export const getCityLabel = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ id: z.string().regex(CITY_ID) }).parse(d))
   .handler(async ({ data }) => ({ name: await getCityName(data.id) }));
+
+/** Public self-service: any library can create its own city. Limited to one per visitor address per hour. */
+export const registerCity = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    id: z.string().regex(CITY_ID).refine((v) => v !== MAIN_CITY && !v.startsWith("main")),
+    name: z.string().trim().min(2).max(48),
+    cityPin,
+    timezone: z.string().min(1).max(64),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    try { new Intl.DateTimeFormat("en-US", { timeZone: data.timezone }); } catch { throw new Error("Unknown time zone"); }
+    const { getRequestIP } = await import("@tanstack/react-start/server");
+    const { checkSignupAllowed, recordSignup } = await import("./world.server");
+    const ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
+    if (!(await checkSignupAllowed(ip))) throw new Error("RATE_LIMIT");
+    await createCity(data.id, data.name, data.cityPin, data.timezone);
+    await recordSignup(ip, data.id);
+    return { id: data.id, screenId: `${data.id}-main` };
+  });

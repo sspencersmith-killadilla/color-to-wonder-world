@@ -218,3 +218,17 @@ export async function removeCity(id: string) {
   const { error } = await supabaseAdmin.from("cities").update({ active: false }).eq("id", id);
   if (error) throw new Error(error.message);
 }
+
+/** One self-service city per visitor address per hour; addresses are stored only as salted hashes. */
+export async function checkSignupAllowed(ip: string, now = Date.now()) {
+  const ipHash = await hashPin(ip, "city-signup");
+  const since = new Date(now - 60 * 60_000).toISOString();
+  const { count, error } = await supabaseAdmin.from("city_signups").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since);
+  if (error) throw new Error(error.message);
+  return (count ?? 0) === 0;
+}
+
+export async function recordSignup(ip: string, cityId: string) {
+  const ipHash = await hashPin(ip, "city-signup");
+  await supabaseAdmin.from("city_signups").insert({ ip_hash: ipHash, city_id: cityId });
+}

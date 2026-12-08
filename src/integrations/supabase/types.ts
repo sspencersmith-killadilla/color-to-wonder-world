@@ -42,6 +42,28 @@ export type Database = {
         }
         Relationships: []
       }
+      city_signups: {
+        Row: {
+          city_id: string
+          created_at: string
+          id: string
+          ip_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          city_id: string
+          created_at?: string
+          id?: string
+          ip_hash: string
+        }
+        Update: {
+          city_id?: string
+          created_at?: string
+          id?: string
+          ip_hash?: string
+        }
+        Relationships: []
+      }
       custom_characters: {
         Row: {
           active: boolean
