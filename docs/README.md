@@ -8,7 +8,7 @@ No Lovable account, Lovable hosting, AI service, or paid image-processing servic
 
 | Guide                                                    | Audience                                              | What it covers                                                                                                                                                     |
 | -------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Staff manual](STAFF_MANUAL.md) | Library staff and volunteers | Step-by-step dashboard guide, approvals, screens, worlds, sheets, daily routines, and hosting other cities |
+| [Staff manual](STAFF_MANUAL.md) | Library staff and volunteers | Step-by-step dashboard guide, approvals, screens, worlds, sheets, daily routines, and hosting other cities — including libraries signing themselves up |
 | [User manual](USER_MANUAL.md)                            | Librarians, library staff, volunteers, and caregivers | Room setup, printing, scanning, approvals, multiple TVs, custom sheets and worlds, daily opening/closing, privacy, and troubleshooting                             |
 | [Self-hosting and administration guide](SELF_HOSTING.md) | IT staff, system administrators, and library partners | Docker and Node installation, backend setup, environment variables, HTTPS, scheduled privacy cleanup, security, backups, upgrades, recovery, and multiple branches |
 

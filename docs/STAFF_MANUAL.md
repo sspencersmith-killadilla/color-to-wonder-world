@@ -48,6 +48,7 @@ Privacy promises you can repeat to families:
 | TV display | `/world?screen=SCREEN_ID` | The TV in the room |
 | Staff dashboard | `/staff` (main) or `/staff?city=WEB_NAME` (other cities) | Staff only |
 | Keepsake | `/keepsake/...` | Parents, from the success-screen QR |
+| New library sign-up | `/get-started` | Any library or city that wants its own StoryWorld (section 14) |
 
 Tip: never type these by hand. Use the **Open TV**, **Copy link** and **Print sheets** buttons on the staff dashboard. Always use the storyworldlive.shrinkify.org address on library devices.
 
@@ -236,9 +237,51 @@ If a family asks for a drawing to be deleted immediately, find it under **On the
 
 The main site can host other cities or library systems. Each gets its own fully separate StoryWorld: its own staff PIN, screens, worlds, characters, settings, approval queue and closing-time cleanup. Cities never see each other's drawings or settings.
 
-Only staff signed in with the **main** PIN see the **Cities** section (Settings & worlds tab).
+There are two ways a library can get its own StoryWorld:
 
-### Add a city
+- **They sign themselves up** at `https://storyworldlive.shrinkify.org/get-started` — no permission, no account, and no main PIN involved. This is the usual route, described in the next three subsections.
+- **Main staff add them** from the **Cities** section (Settings & worlds tab), which only staff signed in with the **main** PIN can see. Use this when a library asks you to set it up for them, or when they are blocked by the hourly network limit.
+
+### Self-service sign-up: /get-started
+
+Anyone at a library — a librarian, a branch manager, a volunteer — can open the sign-up page and create their own StoryWorld in about a minute. They reach it from the **Set up your library** button in the top bar of every public page, or by typing `/get-started`.
+
+They fill in four things:
+
+| Field | What they enter |
+| --- | --- |
+| Library or city name | 2–48 characters, e.g. "Frisco Public Library" |
+| Web name | Filled in automatically from the name; they can shorten it, e.g. `frisco`. Lowercase letters, numbers and dashes, starting with a letter. It must not already be taken, and it can't be changed later. |
+| Staff PIN | 4–12 digits, typed twice. They choose it themselves — nobody else is told it, and the main PIN never opens their dashboard. |
+| Time zone | Used to delete their drawings at their closing time each night. |
+
+Then they tap **Launch our StoryWorld**. Their workspace is created immediately with one TV screen, ready to sign in to.
+
+### One library per network, per hour
+
+To keep the page from being flooded with test entries, one network may create **one** library per hour. The page looks at the visitor's network address and keeps only a scrambled (hashed) copy of it plus the time — the address itself is never stored.
+
+So if an attempt is refused with "A library was just set up from this network. Please try again in an hour.", it means someone on that same network already created a library within the last hour. A library's Wi-Fi counts as one network, so staff Wi-Fi and public Wi-Fi usually count as the same one. Nothing is lost: they wait it out and try again.
+
+If a library genuinely needs a second workspace inside that hour (for example two branches sharing one Wi-Fi), main staff can add it right away from the **Cities** section below.
+
+Other refusals they may see: "That web name is already taken. Try another." and "We don't recognise that time zone. Try something like America/Chicago."
+
+### The launch page: the links they get
+
+After a successful sign-up, the page shows a launch kit with three links, each with a **Copy** button:
+
+| Link | Address | What it's for |
+| --- | --- | --- |
+| Staff dashboard | `/staff?city=WEB_NAME` | Sign in with the PIN they just chose |
+| TV display | `/world?screen=WEB_NAME-main` | The full-screen world for their first TV |
+| Coloring sheets to print | `/templates?screen=WEB_NAME-main` | Sheets whose QR codes send drawings to that TV |
+
+Below them are **Go to your staff dashboard** and **Print this page**. Ask them to print or bookmark the launch page before closing it: it's the only place the three links appear together, and their PIN is not repeated there.
+
+If they close the page too soon, nothing is broken — the links can be typed again. Their first screen is always `WEB_NAME-main`, so the TV link is `/world?screen=WEB_NAME-main` and the sheets link is `/templates?screen=WEB_NAME-main`. Main staff can also copy the staff and TV links from the city's card in the **Cities** section.
+
+### Add a city (main staff)
 
 1. Open **Settings & worlds → Cities**.
 2. Fill in:
@@ -269,15 +312,16 @@ Tap the trash button and confirm **Remove city**. Their screens stop working, th
 
 | Main site staff | City staff |
 | --- | --- |
-| Add, re-PIN and remove cities | Their own screens, worlds, characters, sheets |
-| Their own (main) screens and settings | Their own approval queue and Clear the world |
+| Add, re-PIN and remove cities | Sign themselves up at `/get-started` (one per network per hour) |
+| Their own (main) screens and settings | Their own screens, worlds, characters, sheets |
+| | Their own approval queue and Clear the world |
 | | Their own time zone and cleanup time |
 
 Main staff cannot see a city's queue from the main dashboard; to help a city, sign in with their staff link and PIN.
 
 ## 15. Running StoryWorld as a city (not the main site)
 
-If you are staff at a library that was added as a city:
+If you are staff at a library that has its own StoryWorld — whether you set it up yourself at `/get-started` or the main site added you:
 
 1. Always use your own staff link (`/staff?city=YOUR_WEB_NAME`). Your PIN only works there; the main PIN does not open your dashboard, and your PIN doesn't open anyone else's.
 2. Your dashboard works exactly as described in sections 4–13. You won't see the Cities section.
@@ -285,6 +329,8 @@ If you are staff at a library that was added as a city:
 4. Add screens for each room, and **always print sheets from your own screen's Print sheets button** so the QR codes send drawings to your TVs.
 5. Your first screen can't be removed.
 6. If you forget your PIN, ask the main site's administrator to set a new one.
+
+If your library set itself up at `/get-started`, everything above applies to you too — you are the administrator of your own workspace, and the main site never had to approve it. Your launch page (section 14) has your staff, TV and sheets links; your first screen is always `WEB_NAME-main`.
 
 ## 16. Troubleshooting
 
@@ -300,6 +346,8 @@ If you are staff at a library that was added as a city:
 | PIN rejected | Check you're on the right staff link (main vs. city). Ask your administrator. |
 | City staff link says nothing works | The city may have been removed or the web name mistyped. |
 | Keepsake link expired | Expected after cleanup, Remove, Reject or Clear the world. |
+| Sign-up page says a library was just set up from this network | One library per network per hour. Wait an hour and retry, or main staff add it from **Cities**. |
+| Sign-up page says the web name is taken | Choose a different web name, e.g. add the city name: `frisco-library`. |
 
 ## 17. Quick-reference card
 
@@ -310,3 +358,5 @@ If you are staff at a library that was added as a city:
 **Close:** Automatic deletion at closing time. Optional **Clear the world**. **Lock** the dashboard.
 
 **Cities (main staff only):** Settings & worlds → Cities → add, copy links, change PIN, remove.
+
+**New library, no permission needed:** `/get-started` → name, web name, own PIN, time zone → print the launch page. One library per network per hour.
