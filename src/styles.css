@@ -151,6 +151,7 @@
 .area-sea { --area-color: var(--chart-1); }
 .world-area-band { border-color: var(--area-color); background: color-mix(in oklab, var(--area-color) 18%, transparent); }
 .world-area-marker { border-color: var(--area-color); }
+.world-area-path { stroke: var(--area-color); filter: drop-shadow(0 0 2px var(--card)); }
 
 @keyframes confetti-fall {
   0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 1; }

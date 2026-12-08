@@ -373,6 +373,8 @@ Choose **All sea**, **All land**, **All sky**, **All space**, **Land & sky**, or
 
 Select an area's **markers**, then drag its top and bottom bars over the picture to match the artwork. The range sliders below offer the same adjustment. Each area needs at least 10% of the screen; areas can overlap when your artwork calls for it. On land, select **Walking line** and place its bar where characters' feet should touch the path or floor. Values are percentages of the screen height, measured from the top.
 
+To follow a hill, riverbank or winding road instead of a straight line, select an area and tap **Draw … path** (walking, flying or swimming), then trace the path across the picture with a finger or mouse. Characters in that area follow the drawn path; **Use straight … instead** removes it.
+
 For an existing uploaded world, tap **Edit areas**, adjust the picture's markers, and choose **Save world areas**. The change applies to every TV using that world; different worlds may have different layouts. Existing uploaded worlds keep their original layout until edited. Built-in worlds keep their original layout.
 
 Fish use sea, walkers use land, and birds and dragons use sky. Rockets and planets use space. If only sky or only space is enabled, all flying characters share that area. Missing habitats automatically hide incompatible characters on the TV, scanner, and sheets, in addition to staff's per-character world choices. An all-sea world therefore offers fish, not knights. Uploaded artwork supplies its own plants and landmarks; sky clouds, space stars, and sea light rays follow the chosen areas.

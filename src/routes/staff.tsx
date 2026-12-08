@@ -9,6 +9,7 @@ import { PageShell } from "@/components/site/PageShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -20,6 +21,7 @@ import { THEMES } from "@/lib/themes";
 import { getStaffData, staffAction, staffLogin, updateScreen, updateSettings } from "@/lib/world.functions";
 
 export const Route = createFileRoute("/staff")({
+  validateSearch: (search: Record<string, unknown>): { tab?: "approvals" | "setup" } => (search["tab"] === "setup" ? { tab: "setup" } : {}),
   head: () => ({
     meta: [
       { title: "Staff — StoryWorld Live" },
@@ -72,6 +74,9 @@ function PinGate({ onOk }: { onOk: (pin: string) => void }) {
 }
 
 function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
+  const tab = Route.useSearch().tab ?? "approvals";
+  const navigate = Route.useNavigate();
+  const setTab = (t: "approvals" | "setup") => void navigate({ to: ".", search: t === "setup" ? { tab: "setup" } : {}, replace: true });
   const qc = useQueryClient();
   const key = ["staff", pin];
   const fetchData = useServerFn(getStaffData);
@@ -135,28 +140,12 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         <Stat label="On the TV now" value={live.length} />
       </section>
 
-      <section className="grid gap-4 rounded-[2rem] bg-card p-6 shadow-pop md:grid-cols-2">
-        <Toggle
-          label="Approval mode" hint="New scans wait here until you approve them."
-          checked={d.settings.approvalMode} onChange={(v) => settings.mutate({ approvalMode: v })}
-        />
-        <Toggle label="TV sound" hint="Soft chimes when characters arrive." checked={d.settings.soundOn} onChange={(v) => settings.mutate({ soundOn: v })} />
-        <NumberField label="Minutes each character stays on the TV" hint="0 = stay until the nightly cleanup" max={600} value={d.settings.characterMinutes} onSave={(v) => settings.mutate({ characterMinutes: v })} />
-        <NumberField label="Most characters per area (sky, ocean…)" hint="A new one bumps the oldest. 0 = no limit" max={30} value={d.settings.zoneLimit} onSave={(v) => settings.mutate({ zoneLimit: v })} />
-        <TimeField label="Nightly TV reload" value={d.settings.reloadTime} onSave={(v) => settings.mutate({ reloadTime: v })} />
-        <TimeField label="Delete all scans each night at" value={d.settings.cleanupTime} onSave={(v) => settings.mutate({ cleanupTime: v })} />
-        <div className="md:col-span-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          Library time zone: <strong className="text-foreground">{d.settings.timezone}</strong>
-          {deviceTz && deviceTz !== d.settings.timezone && (
-            <Button variant="outline" size="sm" className="min-h-12" onClick={() => settings.mutate({ timezone: deviceTz })}>Use {deviceTz}</Button>
-          )}
-        </div>
-      </section>
-
-      <ScreensPanel pin={pin} screens={d.screens} selected={screen?.id ?? "main"} onSelect={setScreenId} worldLabel={worldLabel} counts={counts} />
-
-      <ContentStudio pin={pin} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? "main", theme })} />
-
+      <Tabs value={tab} onValueChange={(v) => setTab(v === "setup" ? "setup" : "approvals")} className="grid gap-6">
+        <TabsList className="h-auto w-full justify-start gap-2 rounded-2xl p-2 sm:w-fit">
+          <TabsTrigger value="approvals" className="min-h-12 px-5 text-base">Approvals{pending.length > 0 ? ` (${pending.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="setup" className="min-h-12 px-5 text-base">Settings & worlds</TabsTrigger>
+        </TabsList>
+        <TabsContent value="approvals" className="mt-0 grid gap-6">
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">Approval queue</h2>
         {pending.length === 0 ? <p className="mt-3 text-muted-foreground">Nothing waiting right now.</p> : (
@@ -227,6 +216,32 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
           </ul>
         )}
       </section>
+        </TabsContent>
+        <TabsContent value="setup" className="mt-0 grid gap-6">
+      <section className="grid gap-4 rounded-[2rem] bg-card p-6 shadow-pop md:grid-cols-2">
+        <Toggle
+          label="Approval mode" hint="New scans wait here until you approve them."
+          checked={d.settings.approvalMode} onChange={(v) => settings.mutate({ approvalMode: v })}
+        />
+        <Toggle label="TV sound" hint="Soft chimes when characters arrive." checked={d.settings.soundOn} onChange={(v) => settings.mutate({ soundOn: v })} />
+        <NumberField label="Minutes each character stays on the TV" hint="0 = stay until the nightly cleanup" max={600} value={d.settings.characterMinutes} onSave={(v) => settings.mutate({ characterMinutes: v })} />
+        <NumberField label="Most characters per area (sky, ocean…)" hint="A new one bumps the oldest. 0 = no limit" max={30} value={d.settings.zoneLimit} onSave={(v) => settings.mutate({ zoneLimit: v })} />
+        <TimeField label="Nightly TV reload" value={d.settings.reloadTime} onSave={(v) => settings.mutate({ reloadTime: v })} />
+        <TimeField label="Delete all scans each night at" value={d.settings.cleanupTime} onSave={(v) => settings.mutate({ cleanupTime: v })} />
+        <div className="md:col-span-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          Library time zone: <strong className="text-foreground">{d.settings.timezone}</strong>
+          {deviceTz && deviceTz !== d.settings.timezone && (
+            <Button variant="outline" size="sm" className="min-h-12" onClick={() => settings.mutate({ timezone: deviceTz })}>Use {deviceTz}</Button>
+          )}
+        </div>
+      </section>
+
+      <ScreensPanel pin={pin} screens={d.screens} selected={screen?.id ?? "main"} onSelect={setScreenId} worldLabel={worldLabel} counts={counts} />
+
+      <ContentStudio pin={pin} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? "main", theme })} />
+
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

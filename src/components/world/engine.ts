@@ -89,7 +89,7 @@ export class WorldEngine {
       if (!zone) { this.release(a); return false; }
       if (areas) {
         this.sizeActor(a);
-        const bounds = actorBounds(areas, zone, this.H, a.h);
+        const bounds = actorBounds(areas, zone, this.H, a.h, a.x / this.W);
         a.y = a.baseY = a.targetY = rand(bounds.top, bounds.bottom);
         a.orbit = null;
       } else {
@@ -443,7 +443,7 @@ export class WorldEngine {
     else { a.baseY = rand(Z.groundTop, Z.groundBot); a.vx = a.dir * rand(28, 42); }
     const zone = characterArea(def, this.areas);
     if (this.areas && zone) {
-      const bounds = actorBounds(this.areas, zone, this.H, a.h);
+      const bounds = actorBounds(this.areas, zone, this.H, a.h, a.x / this.W);
       a.baseY = rand(bounds.top, bounds.bottom);
     }
     a.targetY = a.baseY; a.y = a.baseY;
@@ -539,7 +539,7 @@ export class WorldEngine {
       }
       const m = a.def.motion;
       const zone = characterArea(a.def, this.areas);
-      const bounds = this.areas && zone ? actorBounds(this.areas, zone, this.H, a.h) : null;
+      const bounds = this.areas && zone ? actorBounds(this.areas, zone, this.H, a.h, a.x / this.W) : null;
       const roam = () => bounds ? rand(bounds.top, bounds.bottom) : rand(Z.oceanTop + a.h * 0.7, Z.oceanBot - a.h * 0.6);
       if (m === "swim") {
         a.x += a.vx * dt;
@@ -643,7 +643,7 @@ export class WorldEngine {
       if (a.leaving) continue;
       const zone = characterArea(a.def, this.areas);
       if (this.areas && zone) {
-        const b = actorBounds(this.areas, zone, this.H, a.h);
+        const b = actorBounds(this.areas, zone, this.H, a.h, a.x / this.W);
         const clamp = (v: number) => Math.max(b.top, Math.min(b.bottom, v));
         if (zone === "kingdom") { a.baseY = a.targetY = b.top; a.y = Math.max(a.h / 2, Math.min(b.top, a.y)); }
         else {

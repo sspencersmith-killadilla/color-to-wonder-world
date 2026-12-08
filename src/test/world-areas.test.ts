@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "@/lib/characters/registry";
-import { actorBounds, AREA_PRESETS, characterArea, CLASSIC_AREAS, parseWorldAreas, worldAreasSchema } from "@/lib/world-areas";
+import { actorBounds, AREA_PRESETS, characterArea, CLASSIC_AREAS, parseWorldAreas, PATH_SAMPLES, pathY, samplePath, worldAreasSchema } from "@/lib/world-areas";
 
 const preset = (id: string) => {
   const p = AREA_PRESETS.find((p) => p.id === id);
@@ -45,5 +45,26 @@ describe("uploaded world areas", () => {
   it("leaves old uploaded worlds on the original layout", () => {
     expect(parseWorldAreas(null)).toBeNull();
     expect(CHARACTERS.filter((c) => characterArea(c, null) !== null)).toHaveLength(7);
+  });
+  it("walkers follow a freehand walking path instead of a rigid line", () => {
+    const hill = Array.from({ length: PATH_SAMPLES }, (_, i) => (i < 16 ? 0.9 : 0.7));
+    const a = worldAreasSchema.parse({ ...preset("land-sky"), paths: { kingdom: hill } });
+    expect(actorBounds(a, "kingdom", 1000, 100, 0).top + 50).toBe(900);
+    expect(actorBounds(a, "kingdom", 1000, 100, 1).top + 50).toBe(700);
+    expect(actorBounds(a, "kingdom", 1000, 100).top + 50).toBe(850);
+  });
+  it("flyers weave along a drawn flying path", () => {
+    const wave = Array.from({ length: PATH_SAMPLES }, (_, i) => 0.2 + 0.3 * (i / (PATH_SAMPLES - 1)));
+    const a = { ...preset("sky"), paths: { sky: wave } };
+    const left = actorBounds(a, "sky", 1000, 100, 0), right = actorBounds(a, "sky", 1000, 100, 1);
+    expect((left.top + left.bottom) / 2).toBe(200);
+    expect((right.top + right.bottom) / 2).toBe(500);
+  });
+  it("turns a freehand stroke into an even path and ignores tiny scribbles", () => {
+    const path = samplePath([{ x: 0.1, y: 0.5 }, { x: 0.5, y: 0.7 }, { x: 0.9, y: 0.6 }]);
+    expect(path).toHaveLength(PATH_SAMPLES);
+    expect(pathY({ ...CLASSIC_AREAS, paths: { kingdom: path ?? [] } }, "kingdom", 0.5)).toBeCloseTo(0.7, 2);
+    expect(samplePath([{ x: 0.4, y: 0.5 }, { x: 0.5, y: 0.6 }])).toBeNull();
+    expect(worldAreasSchema.safeParse({ ...CLASSIC_AREAS, paths: { sky: [0.5] } }).success).toBe(false);
   });
 });
