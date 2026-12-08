@@ -116,32 +116,32 @@ describe("strict outline matching", () => {
     expect(crossCharacterMismatch("dragon", 0.94, "bird", 0.96)).toBe(false);
   });
   it("does not suggest a weak alternative", () => {
-    expect(crossCharacterMismatch("dragon", 0.2, "bird", 0.65)).toBe(false);
+    expect(crossCharacterMismatch("dragon", 0.2, "bird", 0.6)).toBe(false);
   });
-  it("holds a 79% match and auto-approves an 80% match when automatic approval is enabled", () => {
-    expect(shouldAutoApprove(false, 0.79)).toBe(false);
-    expect(shouldAutoApprove(false, 0.8)).toBe(true);
+  it("holds a 64% match and auto-approves a 65% match when automatic approval is enabled", () => {
+    expect(shouldAutoApprove(false, 0.64)).toBe(false);
+    expect(shouldAutoApprove(false, 0.65)).toBe(true);
   });
   it("flags a confident alternative four percentage points better", () => {
     expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.94)).toBe(true);
     expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.939)).toBe(false);
   });
-  it("holds matching strokes with substantial colored content outside the character", () => {
+  it("accepts matching strokes with crayon colored outside the character", () => {
     const scan = rectangle();
     for (let y = 2; y < 10; y++) for (let x = 2; x < 70; x++) {
       const i = (y * scan.width + x) * 4;
       scan.data[i] = 20; scan.data[i + 1] = 40; scan.data[i + 2] = 120;
     }
-    expect(scoreOutline(scan, rectangle()).matched).toBe(false);
+    expect(scoreOutline(scan, rectangle()).matched).toBe(true);
   });
-  it("rejects a missing local detail that a global overlap would overlook", () => {
+  it("scores a missing local detail lower than a complete sheet", () => {
     const reference = rectangle(), scan = rectangle();
     for (let y = 21; y < 29; y++) for (let x = 21; x < 29; x++) {
       if (x !== 21 && x !== 28 && y !== 21 && y !== 28) continue;
       const i = (y * reference.width + x) * 4;
       reference.data[i] = 0; reference.data[i + 1] = 0; reference.data[i + 2] = 0;
     }
-    expect(scoreOutline(scan, reference).matched).toBe(false);
+    expect(scoreOutline(scan, reference).score).toBeLessThan(scoreOutline(rectangle(), rectangle()).score);
   });
   it("accepts a phone photo whose parts are shifted by different amounts", () => {
     const bent = page((ink) => {

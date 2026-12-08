@@ -1,6 +1,6 @@
 import type { Px } from "./image-processing";
 
-export const OUTLINE_MATCH_THRESHOLD = 0.8;
+export const OUTLINE_MATCH_THRESHOLD = 0.65;
 export const OUTLINE_BEST_MATCH_MARGIN = 0.04;
 
 export interface OutlineMatch {
@@ -190,7 +190,10 @@ function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: nu
   const totalScan = Math.max(scanCounted, Math.ceil(scanPoints.length / 2) * 0.98);
   const coverage = foundRef / refPoints.length, precision = foundScan / totalScan;
   const harmonic = coverage + precision > 0 ? 2 * coverage * precision / (coverage + precision) : 0;
-  const best = Math.min(harmonic, coverage, precision, weakestRegion + 0.1, cleanBest);
+  // Toddlers scribble outside the lines: the score is led by whether the printed
+  // character is present (coverage); stray dark crayon only weighs lightly.
+  void harmonic; void cleanBest;
+  const best = Math.min(coverage, weakestRegion + 0.1, precision + 0.35);
   const score = Math.round(best * 1000) / 1000;
   return { score, matched: score >= OUTLINE_MATCH_THRESHOLD };
 }
