@@ -18,3 +18,4 @@
 - [x] Polished, trustworthy home page
 - [x] Take-home keepsake QR on scan success (link expires at nightly cleanup)
 - [ ] storyworldlive.shrinkify.org: DNS written, waiting for it to go live
+- [x] Real iPhone photos of correct sheets scored low (43%); matcher now aligns each region of the sheet separately

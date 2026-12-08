@@ -143,4 +143,12 @@ describe("strict outline matching", () => {
     }
     expect(scoreOutline(scan, reference).matched).toBe(false);
   });
+  it("accepts a phone photo whose parts are shifted by different amounts", () => {
+    const bent = page((ink) => {
+      for (let k = 15; k <= 65; k++) for (let t = 0; t < 2; t++) {
+        ink(k, 15 + t); ink(k + 5, 64 + t); ink(15 + t, k); ink(69 + t, k);
+      }
+    });
+    expect(scoreOutline(bent, rectangle()).matched).toBe(true);
+  });
 });

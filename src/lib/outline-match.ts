@@ -139,41 +139,58 @@ function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: nu
   const regionTotals = new Uint32Array(9);
   const regions = refPoints.map((p) => { const region = regionOf(p); regionTotals[region] = (regionTotals[region] ?? 0) + 1; return region; });
   const tolerance = Math.max(1.5, Math.min(w, h) / 180);
-  const reach = Math.max(4, Math.round(Math.min(w, h) / 80));
-  let best = 0;
+  // Hand-placed corners, lens bend and paper curl shift parts of a phone photo by
+  // different amounts, so each region of the sheet finds its own small offset.
+  const reach = Math.max(4, Math.round(Math.min(w, h) / 22));
+  const regionRef = new Float64Array(9), regionScan = new Float64Array(9), regionScanTotal = new Float64Array(9), regionBest = new Float64Array(9).fill(-1);
+  let cleanBest = exterior ? 0 : 1;
   for (let dy = -reach; dy <= reach; dy += 2) for (let dx = -reach; dx <= reach; dx += 2) {
-    let foundRef = 0, foundScan = 0;
-    const regionMatches = new Uint32Array(9);
+    const refHit = new Uint32Array(9), scanHit = new Uint32Array(9), scanTotal = new Uint32Array(9);
     for (let index = 0; index < refPoints.length; index++) {
       const p = refPoints[index], region = regions[index];
       if (p === undefined || region === undefined) continue;
       const x = p % w, y = (p - x) / w, xx = x + dx, yy = y + dy;
-      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (scanDist[yy * w + xx] ?? Infinity) <= tolerance) {
-        foundRef++; regionMatches[region] = (regionMatches[region] ?? 0) + 1;
-      }
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (scanDist[yy * w + xx] ?? Infinity) <= tolerance) refHit[region] = (refHit[region] ?? 0) + 1;
     }
     for (let i = 0; i < scanPoints.length; i += 2) {
       const p = scanPoints[i];
       if (p === undefined) continue;
       const x = p % w, y = (p - x) / w, xx = x - dx, yy = y - dy;
-      if (xx >= 0 && yy >= 0 && xx < w && yy < h && (refDist[yy * w + xx] ?? Infinity) <= tolerance) foundScan++;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const region = regionOf(Math.max(minY, Math.min(maxY, yy)) * w + Math.max(minX, Math.min(maxX, xx)));
+      scanTotal[region] = (scanTotal[region] ?? 0) + 1;
+      if ((refDist[yy * w + xx] ?? Infinity) <= tolerance) scanHit[region] = (scanHit[region] ?? 0) + 1;
     }
-    const coverage = foundRef / refPoints.length, precision = foundScan / Math.ceil(scanPoints.length / 2);
-    const harmonic = coverage + precision > 0 ? 2 * coverage * precision / (coverage + precision) : 0;
-    let weakestRegion = 1;
     for (let region = 0; region < 9; region++) {
-      const total = regionTotals[region] ?? 0;
-      if (total >= Math.max(12, refPoints.length * 0.025)) weakestRegion = Math.min(weakestRegion, (regionMatches[region] ?? 0) / total);
+      const total = regionTotals[region] ?? 0, st = scanTotal[region] ?? 0;
+      const cov = total ? (refHit[region] ?? 0) / total : 1, prec = st ? (scanHit[region] ?? 0) / st : 1;
+      const f = cov + prec > 0 ? 2 * cov * prec / (cov + prec) : 0;
+      if (f > (regionBest[region] ?? -1)) {
+        regionBest[region] = f; regionRef[region] = refHit[region] ?? 0;
+        regionScan[region] = scanHit[region] ?? 0; regionScanTotal[region] = st;
+      }
     }
-    let outsideColors = 0;
-    if (exterior) for (const p of colorPoints) {
-      const x = p % w, y = Math.floor(p / w), xx = x - dx, yy = y - dy;
-      const target = yy * w + xx;
-      if (xx < 0 || yy < 0 || xx >= w || yy >= h || (exterior[target] && (refDist[target] ?? Infinity) > tolerance)) outsideColors++;
+    if (exterior) {
+      let outsideColors = 0;
+      for (const p of colorPoints) {
+        const x = p % w, y = Math.floor(p / w), xx = x - dx, yy = y - dy;
+        const target = yy * w + xx;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h || (exterior[target] && (refDist[target] ?? Infinity) > tolerance)) outsideColors++;
+      }
+      cleanBest = Math.max(cleanBest, 1 - outsideColors / colorPoints.length);
     }
-    const cleanSpace = exterior ? 1 - outsideColors / colorPoints.length : 1;
-    best = Math.max(best, Math.min(harmonic, coverage, precision, weakestRegion + 0.1, cleanSpace));
   }
+  let foundRef = 0, foundScan = 0, scanCounted = 0, weakestRegion = 1;
+  for (let region = 0; region < 9; region++) {
+    foundRef += regionRef[region] ?? 0; foundScan += regionScan[region] ?? 0; scanCounted += regionScanTotal[region] ?? 0;
+    const total = regionTotals[region] ?? 0;
+    if (total >= Math.max(12, refPoints.length * 0.025)) weakestRegion = Math.min(weakestRegion, (regionRef[region] ?? 0) / total);
+  }
+  // Scan ink outside the outline's box still counts against precision.
+  const totalScan = Math.max(scanCounted, Math.ceil(scanPoints.length / 2) * 0.98);
+  const coverage = foundRef / refPoints.length, precision = foundScan / totalScan;
+  const harmonic = coverage + precision > 0 ? 2 * coverage * precision / (coverage + precision) : 0;
+  const best = Math.min(harmonic, coverage, precision, weakestRegion + 0.1, cleanBest);
   const score = Math.round(best * 1000) / 1000;
   return { score, matched: score >= OUTLINE_MATCH_THRESHOLD };
 }
