@@ -118,9 +118,9 @@ describe("strict outline matching", () => {
   it("does not suggest a weak alternative", () => {
     expect(crossCharacterMismatch("dragon", 0.2, "bird", 0.65)).toBe(false);
   });
-  it("holds an 89% match even with automatic approval enabled", () => {
-    expect(shouldAutoApprove(false, 0.89)).toBe(false);
-    expect(shouldAutoApprove(false, 0.9)).toBe(true);
+  it("holds a 79% match and auto-approves an 80% match when automatic approval is enabled", () => {
+    expect(shouldAutoApprove(false, 0.79)).toBe(false);
+    expect(shouldAutoApprove(false, 0.8)).toBe(true);
   });
   it("flags a confident alternative four percentage points better", () => {
     expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.94)).toBe(true);

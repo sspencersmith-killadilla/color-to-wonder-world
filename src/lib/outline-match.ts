@@ -1,6 +1,6 @@
 import type { Px } from "./image-processing";
 
-export const OUTLINE_MATCH_THRESHOLD = 0.9;
+export const OUTLINE_MATCH_THRESHOLD = 0.8;
 export const OUTLINE_BEST_MATCH_MARGIN = 0.04;
 
 export interface OutlineMatch {
