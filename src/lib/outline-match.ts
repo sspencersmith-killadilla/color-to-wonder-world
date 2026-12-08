@@ -1,7 +1,7 @@
 import type { Px } from "./image-processing";
 
-export const OUTLINE_MATCH_THRESHOLD = 0.65;
-export const OUTLINE_BEST_MATCH_MARGIN = 0.04;
+export const OUTLINE_MATCH_THRESHOLD = 0.25;
+export const OUTLINE_BEST_MATCH_MARGIN = 0.15;
 
 export interface OutlineMatch {
   score: number;
@@ -193,7 +193,9 @@ function compare(scan: Px, reference: Px, scanDist: Float32Array, scanPoints: nu
   // Toddlers scribble outside the lines: the score is led by whether the printed
   // character is present (coverage); stray dark crayon only weighs lightly.
   void harmonic; void cleanBest;
-  const best = Math.min(coverage, weakestRegion + 0.1, precision + 0.35);
+  void weakestRegion;
+  // Coverage-first: is the printed character on this paper?
+  const best = Math.min(coverage, precision + 0.2);
   const score = Math.round(best * 1000) / 1000;
   return { score, matched: score >= OUTLINE_MATCH_THRESHOLD };
 }

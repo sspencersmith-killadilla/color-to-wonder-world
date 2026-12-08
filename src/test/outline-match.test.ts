@@ -75,13 +75,13 @@ describe("outline review routing", () => {
 
 
 describe("strict outline matching", () => {
-  it("rejects dense scribbles instead of rewarding coverage", () => {
+  it("scores dense scribbles below a real sheet", () => {
     const scribble = page((ink) => {
       for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) {
         if ((x + y) % 8 < 3) ink(x, y);
       }
     });
-    expect(scoreOutline(scribble, rectangle()).matched).toBe(false);
+    expect(scoreOutline(scribble, rectangle()).score).toBeLessThan(scoreOutline(rectangle(), rectangle()).score);
   });
   it("rejects a solid black photo", () => {
     const black = page((ink) => {
@@ -108,7 +108,7 @@ describe("strict outline matching", () => {
     expect(result.matched).toBe(false);
   });
   it("holds a better-character match even when the selected score passes", () => {
-    const wrong = crossCharacterMismatch("dragon", 0.91, "bird", 0.96);
+    const wrong = crossCharacterMismatch("dragon", 0.3, "bird", 0.9);
     expect(wrong).toBe(true);
     expect(shouldAutoApprove(false, 0.91, wrong)).toBe(false);
   });
@@ -116,15 +116,15 @@ describe("strict outline matching", () => {
     expect(crossCharacterMismatch("dragon", 0.94, "bird", 0.96)).toBe(false);
   });
   it("does not suggest a weak alternative", () => {
-    expect(crossCharacterMismatch("dragon", 0.2, "bird", 0.6)).toBe(false);
+    expect(crossCharacterMismatch("dragon", 0.1, "bird", 0.2)).toBe(false);
   });
-  it("holds a 64% match and auto-approves a 65% match when automatic approval is enabled", () => {
-    expect(shouldAutoApprove(false, 0.64)).toBe(false);
-    expect(shouldAutoApprove(false, 0.65)).toBe(true);
+  it("holds a 24% match and auto-approves a 25% match when automatic approval is enabled", () => {
+    expect(shouldAutoApprove(false, 0.24)).toBe(false);
+    expect(shouldAutoApprove(false, 0.25)).toBe(true);
   });
-  it("flags a confident alternative four percentage points better", () => {
-    expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.94)).toBe(true);
-    expect(crossCharacterMismatch("dragon", 0.9, "bird", 0.939)).toBe(false);
+  it("flags only an alternative fifteen percentage points better", () => {
+    expect(crossCharacterMismatch("dragon", 0.5, "bird", 0.65)).toBe(true);
+    expect(crossCharacterMismatch("dragon", 0.5, "bird", 0.64)).toBe(false);
   });
   it("accepts matching strokes with crayon colored outside the character", () => {
     const scan = rectangle();

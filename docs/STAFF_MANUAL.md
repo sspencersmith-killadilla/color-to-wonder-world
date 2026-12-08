@@ -76,7 +76,7 @@ Each waiting drawing shows a large thumbnail, the first name (if given), the cha
 
 ### Why a drawing may be waiting even with approval mode off
 
-The scanner compares the photo against the printed outline of the sheet the family selected. Drawings need an **65% match** or better to go straight to the TV. A drawing waits for a grown-up when:
+The scanner compares the photo against the printed outline of the sheet the family selected. Drawings need a **25% match** or better to go straight to the TV. A drawing waits for a grown-up when:
 
 - **"Outline needs review · N% match"** — the photo didn't line up well, the sheet is the wrong one, or it isn't a coloring sheet at all.
 - **"Looks like Songbird, but Friendly Dragon was selected."** — the drawing matches a different sheet better. Approving keeps the character the family picked.
