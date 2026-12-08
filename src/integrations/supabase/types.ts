@@ -14,10 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      cities: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          pin_hash: string | null
+          pin_salt: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id: string
+          name: string
+          pin_hash?: string | null
+          pin_salt?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          pin_hash?: string | null
+          pin_salt?: string | null
+        }
+        Relationships: []
+      }
       custom_characters: {
         Row: {
           active: boolean
           art_data: string
+          city_id: string
           created_at: string
           id: string
           label: string
@@ -29,6 +58,7 @@ export type Database = {
         Insert: {
           active?: boolean
           art_data: string
+          city_id?: string
           created_at?: string
           id: string
           label: string
@@ -39,6 +69,7 @@ export type Database = {
         Update: {
           active?: boolean
           art_data?: string
+          city_id?: string
           created_at?: string
           id?: string
           label?: string
@@ -53,6 +84,7 @@ export type Database = {
           active: boolean
           areas: Json | null
           base_theme: string
+          city_id: string
           created_at: string
           id: string
           image_data: string
@@ -63,6 +95,7 @@ export type Database = {
           active?: boolean
           areas?: Json | null
           base_theme?: string
+          city_id?: string
           created_at?: string
           id: string
           image_data: string
@@ -72,6 +105,7 @@ export type Database = {
           active?: boolean
           areas?: Json | null
           base_theme?: string
+          city_id?: string
           created_at?: string
           id?: string
           image_data?: string
@@ -83,6 +117,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           character_id: string
+          city_id: string
           created_at: string
           first_name: string | null
           id: string
@@ -97,6 +132,7 @@ export type Database = {
         Insert: {
           approved_at?: string | null
           character_id: string
+          city_id?: string
           created_at?: string
           first_name?: string | null
           id?: string
@@ -110,6 +146,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           character_id?: string
+          city_id?: string
           created_at?: string
           first_name?: string | null
           id?: string
@@ -125,6 +162,7 @@ export type Database = {
       screens: {
         Row: {
           active: boolean
+          city_id: string
           created_at: string
           id: string
           label: string
@@ -134,6 +172,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          city_id?: string
           created_at?: string
           id: string
           label: string
@@ -142,6 +181,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          city_id?: string
           created_at?: string
           id?: string
           label?: string
@@ -155,6 +195,7 @@ export type Database = {
           approval_mode: boolean
           character_minutes: number
           character_worlds: NonNullable<Json>
+          city_id: string
           cleanup_time: string
           id: number
           last_cleanup_date: string | null
@@ -172,6 +213,7 @@ export type Database = {
           approval_mode?: boolean
           character_minutes?: number
           character_worlds?: NonNullable<Json>
+          city_id?: string
           cleanup_time?: string
           id?: number
           last_cleanup_date?: string | null
@@ -188,6 +230,7 @@ export type Database = {
           approval_mode?: boolean
           character_minutes?: number
           character_worlds?: NonNullable<Json>
+          city_id?: string
           cleanup_time?: string
           id?: number
           last_cleanup_date?: string | null

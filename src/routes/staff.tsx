@@ -18,10 +18,15 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { ContentStudio } from "@/components/staff/ContentStudio";
 import { ScreensPanel } from "@/components/staff/ScreensPanel";
 import { THEMES } from "@/lib/themes";
-import { getStaffData, staffAction, staffLogin, updateScreen, updateSettings } from "@/lib/world.functions";
+import { getCityLabel, getStaffData, staffAction, staffLogin, updateScreen, updateSettings } from "@/lib/world.functions";
+import { CITY_ID, staffCredential } from "@/lib/cities";
+import { CitiesPanel } from "@/components/staff/CitiesPanel";
 
 export const Route = createFileRoute("/staff")({
-  validateSearch: (search: Record<string, unknown>): { tab?: "approvals" | "setup" } => (search["tab"] === "setup" ? { tab: "setup" } : {}),
+  validateSearch: (search: Record<string, unknown>): { tab?: "approvals" | "setup"; city?: string } => {
+    const city = typeof search["city"] === "string" && CITY_ID.test(search["city"]) && search["city"] !== "main" ? search["city"] : undefined;
+    return { ...(search["tab"] === "setup" ? { tab: "setup" as const } : {}), ...(city ? { city } : {}) };
+  },
   head: () => ({
     meta: [
       { title: "Staff — StoryWorld Live" },
@@ -40,18 +45,22 @@ const PIN_KEY = "storyworld-staff-pin";
 
 function StaffPage() {
   const [pin, setPin] = useState<string | null>(null);
-  useEffect(() => { setPin(sessionStorage.getItem(PIN_KEY)); }, []);
-  const signOut = () => { sessionStorage.removeItem(PIN_KEY); setPin(null); };
+  const city = Route.useSearch().city;
+  const storeKey = `${PIN_KEY}:${city ?? "main"}`;
+  useEffect(() => { setPin(sessionStorage.getItem(storeKey)); }, [storeKey]);
+  const signOut = () => { sessionStorage.removeItem(storeKey); setPin(null); };
   return (
     <PageShell title="Staff">
-      {pin ? <Dashboard pin={pin} onSignOut={signOut} /> : <PinGate onOk={(p) => { sessionStorage.setItem(PIN_KEY, p); setPin(p); }} />}
+      {pin ? <Dashboard pin={pin} onSignOut={signOut} /> : <PinGate city={city} onOk={(p) => { sessionStorage.setItem(storeKey, p); setPin(p); }} />}
     </PageShell>
   );
 }
 
-function PinGate({ onOk }: { onOk: (pin: string) => void }) {
+function PinGate({ city, onOk }: { city: string | undefined; onOk: (pin: string) => void }) {
   const [value, setValue] = useState("");
   const login = useServerFn(staffLogin);
+  const cityLabel = useServerFn(getCityLabel);
+  const cityQ = useQuery({ queryKey: ["city-label", city], queryFn: () => cityLabel({ data: { id: city ?? "" } }), enabled: !!city });
   const m = useMutation({
     mutationFn: (p: string) => login({ data: { pin: p } }),
     onSuccess: (r, p) => (r.ok ? onOk(p) : toast.error("That PIN didn't match.")),
@@ -60,10 +69,11 @@ function PinGate({ onOk }: { onOk: (pin: string) => void }) {
   return (
     <form
       className="mx-auto mt-10 max-w-sm rounded-[2rem] bg-card p-8 text-center shadow-pop"
-      onSubmit={(e) => { e.preventDefault(); if (value) m.mutate(value); }}
+      onSubmit={(e) => { e.preventDefault(); if (value) m.mutate(staffCredential(city, value)); }}
     >
       <Lock className="mx-auto size-10 text-primary" />
       <h1 className="mt-3 text-3xl font-bold">Staff PIN</h1>
+      {city && <p className="mt-2 text-muted-foreground">{cityQ.data?.name ?? (cityQ.isSuccess ? "Unknown city" : city)}</p>}
       <Input
         type="password" inputMode="numeric" autoComplete="off" aria-label="Staff PIN" value={value}
         onChange={(e) => setValue(e.target.value)} className="mt-5 h-14 text-center text-2xl tracking-widest"
@@ -76,17 +86,18 @@ function PinGate({ onOk }: { onOk: (pin: string) => void }) {
 function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   const tab = Route.useSearch().tab ?? "approvals";
   const navigate = Route.useNavigate();
-  const setTab = (t: "approvals" | "setup") => void navigate({ to: ".", search: t === "setup" ? { tab: "setup" } : {}, replace: true });
+  const setTab = (t: "approvals" | "setup") => void navigate({ to: ".", search: (prev) => ({ ...(prev.city ? { city: prev.city } : {}), ...(t === "setup" ? { tab: "setup" as const } : {}) }), replace: true });
   const qc = useQueryClient();
   const key = ["staff", pin];
   const fetchData = useServerFn(getStaffData);
   const act = useServerFn(staffAction);
   const save = useServerFn(updateSettings);
   const saveScreen = useServerFn(updateScreen);
-  const [screenId, setScreenId] = useState("main");
-  const { characters, worlds } = useCatalog();
-  const labelFor = (id: string) => characters.find((c) => c.id === id)?.label ?? "Character";
+  const [picked, setScreenId] = useState<string | null>(null);
   const q = useQuery({ queryKey: key, queryFn: () => fetchData({ data: { pin } }), refetchInterval: 30_000, retry: false });
+  const screenId = picked ?? q.data?.screens[0]?.id ?? "main";
+  const { characters, worlds } = useCatalog(screenId);
+  const labelFor = (id: string) => characters.find((c) => c.id === id)?.label ?? "Character";
 
   useEffect(() => {
     const ch = supabase.channel("world").on("broadcast", { event: "changed" }, () => void qc.invalidateQueries({ queryKey: ["staff"] })).subscribe();
@@ -130,7 +141,10 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-bold">Staff dashboard</h1>
+        <div>
+          <h1 className="text-4xl font-bold">Staff dashboard</h1>
+          {!d.city.isMain && <p className="mt-1 text-lg text-muted-foreground">{d.city.name}</p>}
+        </div>
         <Button variant="outline" size="lg" className="min-h-12" onClick={onSignOut}><LogOut /> Lock</Button>
       </div>
 
@@ -236,9 +250,11 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         </div>
       </section>
 
-      <ScreensPanel pin={pin} screens={d.screens} selected={screen?.id ?? "main"} onSelect={setScreenId} worldLabel={worldLabel} counts={counts} />
+      <ScreensPanel pin={pin} screens={d.screens} selected={screen?.id ?? screenId} onSelect={(id) => setScreenId(id === "main" ? null : id)} worldLabel={worldLabel} counts={counts} />
 
-      <ContentStudio pin={pin} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? "main", theme })} />
+      <ContentStudio pin={pin} screenId={screen?.id ?? screenId} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? screenId, theme })} />
+
+      {d.city.isMain && <CitiesPanel pin={pin} />}
 
         </TabsContent>
       </Tabs>

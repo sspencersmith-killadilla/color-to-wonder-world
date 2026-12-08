@@ -69,9 +69,9 @@ async function fileToBackdrop(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function ContentStudio({ pin, theme, onTheme, screenLabel }: { pin: string; theme: string; onTheme: (id: string) => void; screenLabel?: string | undefined }) {
+export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { pin: string; screenId: string; theme: string; onTheme: (id: string) => void; screenLabel?: string | undefined }) {
   const qc = useQueryClient();
-  const { characters, worlds, characterWorlds } = useCatalog();
+  const { characters, worlds, characterWorlds } = useCatalog(screenId);
   const custom = characters.filter((c) => c.custom);
   const addWorld = useServerFn(addCustomWorld);
   const removeWorld = useServerFn(removeCustomWorld);

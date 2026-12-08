@@ -535,3 +535,7 @@ Use **Clear the world**. This is the only staff action that clears all screens, 
 4. Otherwise, let the hourly task perform nightly cleanup after closing time.
 
 For server failures, configuration, backups, or recovery, contact the library's technical administrator and use the [Self-hosting and administration guide](SELF_HOSTING.md).
+
+## Hosting other cities on this site
+
+Staff of the main installation can open **Settings & worlds → Cities** and add another library or city with a name, a short web name, its own staff PIN and its time zone. Each city gets its own staff page (`/staff?city=<web name>`) and first TV (`/world?screen=<web name>-main`); use **Copy staff link** and **Copy TV link** to send them. Each city has its own screens, worlds, characters, settings and nightly cleanup, and cannot see other cities' drawings. Sheets printed from a city's screen carry that screen in their QR code, so drawings go to the right city.

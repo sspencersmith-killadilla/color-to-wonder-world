@@ -57,6 +57,20 @@
       "when": 1796419175845,
       "tag": "0007_custom_world_areas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796756075700,
+      "tag": "0008_cities_multi_tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796756332118,
+      "tag": "0009_world_settings_per_city",
+      "breakpoints": true
     }
   ]
 }

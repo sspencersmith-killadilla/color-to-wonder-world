@@ -28,7 +28,7 @@ export function ScreensPanel({ pin, screens, selected, onSelect, worldLabel, cou
   });
   const delM = useMutation({
     mutationFn: (id: string) => del({ data: { pin, id } }),
-    onSuccess: () => { onSelect("main"); toast.success("Screen removed"); refresh(); },
+    onSuccess: () => { onSelect(screens[0]?.id ?? "main"); toast.success("Screen removed"); refresh(); },
     onError: () => toast.error("Couldn't remove that screen."),
   });
   const updM = useMutation({
@@ -67,7 +67,7 @@ export function ScreensPanel({ pin, screens, selected, onSelect, worldLabel, cou
                   <a href={`/templates?screen=${encodeURIComponent(s.id)}`} target="_blank" rel="noreferrer"><Printer /> Print sheets</a>
                 </Button>
                 <Button variant="outline" size="lg" className="min-h-12" onClick={() => void navigator.clipboard?.writeText(link(s.id)).then(() => toast.success("Link copied"))}><Copy /> Copy link</Button>
-                {s.id !== "main" && (
+                {s.id !== "main" && !s.id.endsWith("-main") && (
                   <Button variant="outline" size="lg" className="min-h-12" onClick={() => { if (confirm(`Remove "${s.label}"?`)) delM.mutate(s.id); }}><Trash2 /> Remove</Button>
                 )}
               </div>

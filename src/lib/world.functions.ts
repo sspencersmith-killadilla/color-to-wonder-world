@@ -7,8 +7,9 @@ import { checkName } from "./name-filter";
 import { worldAreasSchema } from "./world-areas";
 import { CUSTOM_WORLD_ID, WORLD_IMAGE_DATA_URL, parseCharacterWorlds } from "./world-rules";
 import {
-  customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin,
+  customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin, listCities, createCity, setCityPin, removeCity, getCityName, MAIN_CITY,
 } from "./world.server";
+import { CITY_ID } from "./cities";
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
 const MAX_PNG_BYTES = 3 * 1024 * 1024;
@@ -29,16 +30,16 @@ export const submitScan = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    if (!CHARACTER_IDS.includes(data.characterId) && !(await customCharacterExists(data.characterId))) throw new Error("Unknown character");
+    const screen = await getScreen(data.screenId);
+    if (!CHARACTER_IDS.includes(data.characterId) && !(await customCharacterExists(data.characterId, screen.cityId))) throw new Error("Unknown character");
     const nameCheck = checkName(data.firstName);
     if (!nameCheck.ok) throw new Error(nameCheck.reason);
     const bytes = Uint8Array.from(atob(data.pngBase64), (c) => c.charCodeAt(0));
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     if (bytes.length > MAX_PNG_BYTES || !sig.every((b, i) => bytes[i] === b)) throw new Error("Invalid image");
-    const screen = await getScreen(data.screenId);
     let reviewReason: string | undefined;
     if (data.outlineScore !== undefined && crossCharacterMismatch(data.characterId, data.outlineScore, data.bestCharacterId, data.bestOutlineScore)) {
-      const catalog = [...CHARACTERS, ...await listCustomCharacters()];
+      const catalog = [...CHARACTERS, ...await listCustomCharacters(screen.cityId)];
       const best = catalog.find((c) => c.id === data.bestCharacterId);
       if (best) {
         const selected = catalog.find((c) => c.id === data.characterId);
@@ -47,7 +48,7 @@ export const submitScan = createServerFn({ method: "POST" })
         reviewReason = "Another character scored higher; check the selected sheet.";
       }
     }
-    return insertScan(data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason);
+    return insertScan(screen.cityId, data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason);
   });
 
 // The TV: approved characters + display settings. Only public-safe fields.
@@ -55,10 +56,11 @@ export const submitScan = createServerFn({ method: "POST" })
 export const getWorld = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ screen: screenIdSchema.optional() }).parse(d ?? {}))
   .handler(async ({ data: input }) => {
-  const [settings, screen] = await Promise.all([getSettings(), getScreen(input.screen)]);
+  const screen = await getScreen(input.screen);
+  const settings = await getSettings(screen.cityId);
   const { data, error } = await (await admin())
     .from("scans").select("id,character_id,first_name,name_hidden,image_path,approved_at")
-    .eq("status", "approved").eq("screen_id", screen.id).gte("approved_at", lifetimeCutoff(settings.character_minutes)).order("approved_at", { ascending: false }).limit(120);
+    .eq("status", "approved").eq("city_id", screen.cityId).eq("screen_id", screen.id).gte("approved_at", lifetimeCutoff(settings.character_minutes)).order("approved_at", { ascending: false }).limit(120);
   if (error) throw new Error(error.message);
   const urls = await signUrls(data.map((r) => r.image_path));
   return {
@@ -79,21 +81,21 @@ export const getWorld = createServerFn({ method: "GET" })
   };
 });
 
-const pinSchema = z.object({ pin: z.string().min(1).max(32) });
+const pinSchema = z.object({ pin: z.string().min(1).max(64) });
 
 export const staffLogin = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.parse(d))
-  .handler(async ({ data }) => ({ ok: await verifyPin(data.pin) }));
+  .handler(async ({ data }) => ({ ok: (await verifyPin(data.pin)) !== null }));
 
 export const getStaffData = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.parse(d))
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
-    const [settings, screens] = await Promise.all([getSettings(), listScreens()]);
+    const city = await requireStaff(data.pin);
+    const [settings, screens, cityName] = await Promise.all([getSettings(city), listScreens(city), getCityName(city)]);
     const cutoff = lifetimeCutoff(settings.character_minutes);
     const { data: rows, error } = await (await admin())
       .from("scans").select("id,character_id,first_name,name_hidden,image_path,status,created_at,screen_id,outline_score,review_reason")
-      .or(`status.eq.pending,and(status.eq.approved,approved_at.gte.${cutoff})`).order("created_at", { ascending: true }).limit(200);
+      .eq("city_id", city).or(`status.eq.pending,and(status.eq.approved,approved_at.gte.${cutoff})`).order("created_at", { ascending: true }).limit(200);
     if (error) throw new Error(error.message);
     const urls = await signUrls(rows.map((r) => r.image_path));
     const { localParts } = await import("./local-time");
@@ -104,6 +106,7 @@ export const getStaffData = createServerFn({ method: "POST" })
         cleanupTime: settings.cleanup_time, timezone: settings.timezone, characterMinutes: settings.character_minutes, zoneLimit: settings.zone_limit,
       },
       screens,
+      city: { id: city, name: cityName ?? city, isMain: city === MAIN_CITY },
       scansToday: settings.scans_today_date === today ? settings.scans_today : 0,
       scans: rows.map((r) => ({
         id: r.id, characterId: r.character_id, firstName: r.first_name, nameHidden: r.name_hidden,
@@ -121,19 +124,19 @@ export const staffAction = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     if (data.action === "clearWorld") {
-      const count = await deleteScans("all");
-      const { error } = await (await admin()).from("screens").update({ show_samples: false }).eq("active", true);
+      const count = await deleteScans("all", city);
+      const { error } = await (await admin()).from("screens").update({ show_samples: false }).eq("active", true).eq("city_id", city);
       if (error) throw new Error(error.message);
       return { count };
     }
     if (!data.id) throw new Error("Missing id");
-    if (data.action === "reject" || data.action === "remove") return { count: await deleteScans([data.id]) };
+    if (data.action === "reject" || data.action === "remove") return { count: await deleteScans([data.id], city) };
     const patch =
       data.action === "approve" ? { status: "approved", approved_at: new Date().toISOString() }
       : { name_hidden: data.action === "hideName" };
-    const { error } = await (await admin()).from("scans").update(patch).eq("id", data.id);
+    const { error } = await (await admin()).from("scans").update(patch).eq("id", data.id).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { count: 1 };
   });
@@ -152,7 +155,7 @@ export const updateSettings = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     const patch: { approval_mode?: boolean; sound_on?: boolean; character_minutes?: number; zone_limit?: number; reload_time?: string; cleanup_time?: string; timezone?: string } = {};
     if (data.approvalMode !== undefined) patch.approval_mode = data.approvalMode;
     if (data.soundOn !== undefined) patch.sound_on = data.soundOn;
@@ -161,7 +164,7 @@ export const updateSettings = createServerFn({ method: "POST" })
     if (data.reloadTime) patch.reload_time = data.reloadTime;
     if (data.cleanupTime) patch.cleanup_time = data.cleanupTime;
     if (data.timezone) patch.timezone = data.timezone;
-    const { error } = await (await admin()).from("world_settings").update(patch).eq("id", 1);
+    const { error } = await (await admin()).from("world_settings").update(patch).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -177,13 +180,13 @@ export const updateScreen = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
-    if (data.theme && !THEME_IDS.includes(data.theme) && !(await getCustomWorldImage(data.theme))) throw new Error("Unknown world");
+    const city = await requireStaff(data.pin);
+    if (data.theme && !THEME_IDS.includes(data.theme) && !(await getCustomWorldImage(data.theme, city))) throw new Error("Unknown world");
     const patch: { label?: string; show_samples?: boolean; theme?: string } = {};
     if (data.label) patch.label = data.label;
     if (data.showSamples !== undefined) patch.show_samples = data.showSamples;
     if (data.theme) patch.theme = data.theme;
-    const { error } = await (await admin()).from("screens").update(patch).eq("id", data.id);
+    const { error } = await (await admin()).from("screens").update(patch).eq("id", data.id).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -191,10 +194,10 @@ export const updateScreen = createServerFn({ method: "POST" })
 export const addScreen = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.extend({ label: z.string().trim().min(2).max(28).regex(/^[A-Za-z0-9][A-Za-z0-9 ']*$/) }).parse(d))
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     const slug = data.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "screen";
     const id = `${slug}-${crypto.randomUUID().slice(0, 4)}`;
-    const { error } = await (await admin()).from("screens").insert({ id, label: data.label });
+    const { error } = await (await admin()).from("screens").insert({ id, label: data.label, city_id: city });
     if (error) throw new Error(error.message);
     return { id };
   });
@@ -202,9 +205,9 @@ export const addScreen = createServerFn({ method: "POST" })
 export const removeScreen = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.extend({ id: screenIdSchema }).parse(d))
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
-    if (data.id === "main") throw new Error("The main screen can't be removed");
-    const { error } = await (await admin()).from("screens").update({ active: false }).eq("id", data.id);
+    const city = await requireStaff(data.pin);
+    if (data.id === "main" || data.id === `${city}-main`) throw new Error("The main screen can't be removed");
+    const { error } = await (await admin()).from("screens").update({ active: false }).eq("id", data.id).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -213,7 +216,8 @@ export const removeScreen = createServerFn({ method: "POST" })
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ screen: screenIdSchema.optional() }).parse(d ?? {}))
   .handler(async ({ data }) => {
-  const [custom, worlds, settings, screen] = await Promise.all([listCustomCharacters(), listCustomWorlds(), getSettings(), getScreen(data.screen)]);
+  const screen = await getScreen(data.screen);
+  const [custom, worlds, settings] = await Promise.all([listCustomCharacters(screen.cityId), listCustomWorlds(screen.cityId), getSettings(screen.cityId)]);
   return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds) };
 });
 
@@ -233,10 +237,10 @@ export const addCustomWorld = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     const slug = data.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "world";
     const id = `w-${slug}-${crypto.randomUUID().slice(0, 6)}`;
-    const { error } = await (await admin()).from("custom_worlds").insert({ id, label: data.label, base_theme: data.baseTheme, image_data: data.imageData, areas: data.areas ?? null });
+    const { error } = await (await admin()).from("custom_worlds").insert({ id, label: data.label, base_theme: data.baseTheme, image_data: data.imageData, areas: data.areas ?? null, city_id: city });
     if (error) throw new Error(error.message);
     return { id };
   });
@@ -244,12 +248,12 @@ export const addCustomWorld = createServerFn({ method: "POST" })
 export const updateWorldAreas = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CUSTOM_WORLD_ID), areas: worldAreasSchema }).parse(d))
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     const { data: row, error } = await (await admin()).from("custom_worlds")
-      .update({ areas: data.areas }).eq("id", data.id).eq("active", true).select("id").single();
+      .update({ areas: data.areas }).eq("id", data.id).eq("city_id", city).eq("active", true).select("id").single();
     if (error || !row) throw new Error(error?.message ?? "Unknown world");
     // The existing screen doorbell makes TVs and scanners refetch their catalog immediately.
-    const { error: notifyError } = await (await admin()).from("screens").update({ theme: data.id }).eq("theme", data.id).eq("active", true);
+    const { error: notifyError } = await (await admin()).from("screens").update({ theme: data.id }).eq("theme", data.id).eq("city_id", city).eq("active", true);
     if (notifyError) throw new Error(notifyError.message);
     return { ok: true };
   });
@@ -257,10 +261,10 @@ export const updateWorldAreas = createServerFn({ method: "POST" })
 export const removeCustomWorld = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CUSTOM_WORLD_ID) }).parse(d))
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     const db = await admin();
-    await db.from("screens").update({ theme: "storybook" }).eq("theme", data.id);
-    const { error } = await db.from("custom_worlds").update({ active: false }).eq("id", data.id);
+    await db.from("screens").update({ theme: "storybook" }).eq("theme", data.id).eq("city_id", city);
+    const { error } = await db.from("custom_worlds").update({ active: false }).eq("id", data.id).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -274,12 +278,12 @@ export const setCharacterWorlds = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
-    const settings = await getSettings();
+    const city = await requireStaff(data.pin);
+    const settings = await getSettings(city);
     const map = parseCharacterWorlds(settings.character_worlds);
     if (data.worlds.length === 0) delete map[data.characterId];
     else map[data.characterId] = [...new Set(data.worlds)];
-    const { error } = await (await admin()).from("world_settings").update({ character_worlds: map }).eq("id", 1);
+    const { error } = await (await admin()).from("world_settings").update({ character_worlds: map }).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -296,11 +300,11 @@ export const addCustomCharacter = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
+    const city = await requireStaff(data.pin);
     const slug = data.label.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "character";
     const id = `c-${slug}-${crypto.randomUUID().slice(0, 6)}`;
     const { error } = await (await admin()).from("custom_characters").insert({
-      id, label: data.label, zone: data.zone, motion: data.motion, size: data.size, art_data: data.artData,
+      id, label: data.label, zone: data.zone, motion: data.motion, size: data.size, art_data: data.artData, city_id: city,
     });
     if (error) throw new Error(error.message);
     return { id };
@@ -309,8 +313,8 @@ export const addCustomCharacter = createServerFn({ method: "POST" })
 export const removeCustomCharacter = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.extend({ id: z.string().regex(/^c-[a-z0-9-]+$/) }).parse(d))
   .handler(async ({ data }) => {
-    await requireStaff(data.pin);
-    const { error } = await (await admin()).from("custom_characters").update({ active: false }).eq("id", data.id);
+    const city = await requireStaff(data.pin);
+    const { error } = await (await admin()).from("custom_characters").update({ active: false }).eq("id", data.id).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -320,3 +324,42 @@ export const removeCustomCharacter = createServerFn({ method: "POST" })
 export const getKeepsake = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => ({ keepsake: await getKeepsakeScan(data.id) }));
+
+// Cities: each library system has its own PIN, screens, settings, worlds, characters and scans.
+// Only staff of the main (founding) installation can add or remove cities.
+const requireMain = async (pin: string) => {
+  const city = await requireStaff(pin);
+  if (city !== MAIN_CITY) throw new Error("Only the main installation can manage cities");
+};
+const cityPin = z.string().regex(/^\d{4,12}$/);
+
+export const getCities = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.parse(d))
+  .handler(async ({ data }) => { await requireMain(data.pin); return { cities: await listCities() }; });
+
+export const addCity = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({
+    id: z.string().regex(CITY_ID).refine((v) => v !== MAIN_CITY),
+    name: z.string().trim().min(2).max(48),
+    cityPin,
+    timezone: z.string().min(1).max(64),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    await requireMain(data.pin);
+    try { new Intl.DateTimeFormat("en-US", { timeZone: data.timezone }); } catch { throw new Error("Unknown time zone"); }
+    await createCity(data.id, data.name, data.cityPin, data.timezone);
+    return { id: data.id, screenId: `${data.id}-main` };
+  });
+
+export const changeCityPin = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CITY_ID), cityPin }).parse(d))
+  .handler(async ({ data }) => { await requireMain(data.pin); await setCityPin(data.id, data.cityPin); return { ok: true }; });
+
+export const deleteCity = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CITY_ID) }).parse(d))
+  .handler(async ({ data }) => { await requireMain(data.pin); await removeCity(data.id); return { ok: true }; });
+
+/** Public: a city's display name for the staff sign-in screen. */
+export const getCityLabel = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().regex(CITY_ID) }).parse(d))
+  .handler(async ({ data }) => ({ name: await getCityName(data.id) }));
