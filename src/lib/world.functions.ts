@@ -337,20 +337,6 @@ export const getCities = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.parse(d))
   .handler(async ({ data }) => { await requireMain(data.pin); return { cities: await listCities() }; });
 
-export const addCity = createServerFn({ method: "POST" })
-  .inputValidator((d) => pinSchema.extend({
-    id: z.string().regex(CITY_ID).refine((v) => v !== MAIN_CITY),
-    name: z.string().trim().min(2).max(48),
-    cityPin,
-    timezone: z.string().min(1).max(64),
-  }).parse(d))
-  .handler(async ({ data }) => {
-    await requireMain(data.pin);
-    try { new Intl.DateTimeFormat("en-US", { timeZone: data.timezone }); } catch { throw new Error("Unknown time zone"); }
-    await createCity(data.id, data.name, data.cityPin, data.timezone);
-    return { id: data.id, screenId: `${data.id}-main` };
-  });
-
 export const changeCityPin = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CITY_ID), cityPin }).parse(d))
   .handler(async ({ data }) => { await requireMain(data.pin); await setCityPin(data.id, data.cityPin); return { ok: true }; });

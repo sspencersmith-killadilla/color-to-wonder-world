@@ -122,7 +122,7 @@ If a **Use …** time-zone button appears, tap it only if it shows your library'
 
 - **Scans today** — submissions since midnight, library time.
 - **Waiting for approval** — drawings in the queue.
-- **On the TV now** — approved drawings currently showing.
+- **On the TV now** (grouped by screen when you have more than one) — approved drawings currently showing.
 
 ## 6. Screens (multiple TVs and rooms)
 
@@ -240,7 +240,7 @@ The main site can host other cities or library systems. Each gets its own fully 
 There are two ways a library can get its own StoryWorld:
 
 - **They sign themselves up** at `https://storyworldlive.shrinkify.org/get-started` — no permission, no account, and no main PIN involved. This is the usual route, described in the next three subsections.
-- **Main staff add them** from the **Cities** section (Settings & worlds tab), which only staff signed in with the **main** PIN can see. Use this when a library asks you to set it up for them, or when they are blocked by the hourly network limit.
+- The dashboard cannot add cities; main staff only manage existing ones from **Cities**.
 
 ### Self-service sign-up: /get-started
 
@@ -263,7 +263,7 @@ To keep the page from being flooded with test entries, one network may create **
 
 So if an attempt is refused with "A library was just set up from this network. Please try again in an hour.", it means someone on that same network already created a library within the last hour. A library's Wi-Fi counts as one network, so staff Wi-Fi and public Wi-Fi usually count as the same one. Nothing is lost: they wait it out and try again.
 
-If a library genuinely needs a second workspace inside that hour (for example two branches sharing one Wi-Fi), main staff can add it right away from the **Cities** section below.
+If a library needs a second workspace inside that hour (for example two branches sharing one Wi-Fi), wait an hour or sign up from a different network.
 
 Other refusals they may see: "That web name is already taken. Try another." and "We don't recognise that time zone. Try something like America/Chicago."
 
@@ -281,15 +281,9 @@ Below them are **Go to your staff dashboard** and **Print this page**. Ask them 
 
 If they close the page too soon, nothing is broken — the links can be typed again. Their first screen is always `WEB_NAME-main`, so the TV link is `/world?screen=WEB_NAME-main` and the sheets link is `/templates?screen=WEB_NAME-main`. Main staff can also copy the staff and TV links from the city's card in the **Cities** section.
 
-### Add a city (main staff)
+### Adding a city
 
-1. Open **Settings & worlds → Cities**.
-2. Fill in:
-   - **City or library name** — e.g. "Riverside Public Library".
-   - **Web name** — filled in automatically from the name (e.g. `riverside-public-library`); you can shorten it, e.g. `riverside`. Lowercase letters, numbers and dashes, starting with a letter. It can't be changed later, and must be unique.
-   - **Their staff PIN** — 4 to 12 digits. Choose something they will keep private.
-   - **Time zone** — e.g. `America/Chicago`. Their nightly cleanup and counts use it.
-3. Tap **Add city**.
+Cities can only be added from the public **Set up your library** page (`/get-started`). The staff dashboard's **Cities** section lists existing cities so main staff can copy links, change PINs or remove them.
 
 ### Send them their links
 
@@ -346,7 +340,7 @@ If your library set itself up at `/get-started`, everything above applies to you
 | PIN rejected | Check you're on the right staff link (main vs. city). Ask your administrator. |
 | City staff link says nothing works | The city may have been removed or the web name mistyped. |
 | Keepsake link expired | Expected after cleanup, Remove, Reject or Clear the world. |
-| Sign-up page says a library was just set up from this network | One library per network per hour. Wait an hour and retry, or main staff add it from **Cities**. |
+| Sign-up page says a library was just set up from this network | One library per network per hour. Wait an hour and retry, or use a different network. |
 | Sign-up page says the web name is taken | Choose a different web name, e.g. add the city name: `frisco-library`. |
 
 ## 17. Quick-reference card

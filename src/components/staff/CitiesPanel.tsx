@@ -9,31 +9,19 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { addCity, changeCityPin, deleteCity, getCities } from "@/lib/world.functions";
-import { CITY_ID, cityIdFromName } from "@/lib/cities";
+import { changeCityPin, deleteCity, getCities } from "@/lib/world.functions";
+import { Link } from "@tanstack/react-router";
 
 /** Main installation only: give another library system its own separate StoryWorld on this site. */
 export function CitiesPanel({ pin }: { pin: string }) {
   const qc = useQueryClient();
   const list = useServerFn(getCities);
-  const add = useServerFn(addCity);
   const setPin = useServerFn(changeCityPin);
   const del = useServerFn(deleteCity);
   const q = useQuery({ queryKey: ["staff", "cities", pin], queryFn: () => list({ data: { pin } }) });
-  const [name, setName] = useState("");
-  const [id, setId] = useState("");
-  const [idTouched, setIdTouched] = useState(false);
-  const [cityPin, setCityPin] = useState("");
-  const [tz, setTz] = useState(() => (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/New_York"));
-  const webName = idTouched ? id : cityIdFromName(name);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["staff", "cities"] });
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
-  const addM = useMutation({
-    mutationFn: () => add({ data: { pin, id: webName, name: name.trim(), cityPin, timezone: tz } }),
-    onSuccess: () => { setName(""); setId(""); setIdTouched(false); setCityPin(""); toast.success("City added"); refresh(); },
-    onError: (e) => toast.error(e instanceof Error && e.message.includes("taken") ? "That web name is already taken." : "Check the name, web name, PIN (4–12 digits) and time zone."),
-  });
   const pinM = useMutation({
     mutationFn: (v: { id: string; cityPin: string }) => setPin({ data: { pin, ...v } }),
     onSuccess: () => toast.success("PIN changed"),
@@ -46,13 +34,12 @@ export function CitiesPanel({ pin }: { pin: string }) {
   });
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success("Link copied"));
   const others = (q.data?.cities ?? []).filter((c) => c.id !== "main");
-  const valid = name.trim().length >= 2 && CITY_ID.test(webName) && webName !== "main" && /^\d{4,12}$/.test(cityPin) && tz.length > 0;
 
   return (
     <section className="rounded-[2rem] bg-card p-6 shadow-pop">
       <h2 className="flex items-center gap-2 text-2xl font-bold"><Building2 className="size-6 text-primary" /> Cities</h2>
       <p className="mt-1 text-muted-foreground">
-        Give another library or city its own separate StoryWorld on this site. Each city has its own staff PIN, screens, worlds, characters,
+        Libraries that have set up their own StoryWorld on this site. Each city has its own staff PIN, screens, worlds, characters,
         settings and closing-time cleanup, and never sees anyone else's drawings.
       </p>
 
@@ -61,18 +48,7 @@ export function CitiesPanel({ pin }: { pin: string }) {
         {others.map((c) => <CityRow key={c.id} city={c} origin={origin} onCopy={copy} onPin={(p) => pinM.mutate({ id: c.id, cityPin: p })} onRemove={() => delM.mutate(c.id)} />)}
       </ul>
 
-      <form className="mt-6 grid gap-3 rounded-2xl bg-muted p-4 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (valid) addM.mutate(); }}>
-        <label className="grid gap-1"><span className="font-semibold">City or library name</span>
-          <Input className="h-12" value={name} maxLength={48} onChange={(e) => setName(e.target.value)} placeholder="Riverside Public Library" /></label>
-        <label className="grid gap-1"><span className="font-semibold">Web name</span>
-          <Input className="h-12" value={webName} maxLength={31} onChange={(e) => { setIdTouched(true); setId(e.target.value.toLowerCase()); }} placeholder="riverside" />
-          <span className="text-sm text-muted-foreground">Their staff page: /staff?city={webName || "…"}</span></label>
-        <label className="grid gap-1"><span className="font-semibold">Their staff PIN</span>
-          <Input className="h-12" type="password" inputMode="numeric" autoComplete="new-password" value={cityPin} maxLength={12} onChange={(e) => setCityPin(e.target.value.replace(/\D/g, ""))} /></label>
-        <label className="grid gap-1"><span className="font-semibold">Time zone</span>
-          <Input className="h-12" value={tz} maxLength={64} onChange={(e) => setTz(e.target.value)} placeholder="America/Chicago" /></label>
-        <Button type="submit" size="lg" className="min-h-12 md:col-span-2" disabled={!valid || addM.isPending}><Plus /> Add city</Button>
-      </form>
+      <p className="mt-6 rounded-2xl bg-muted p-4 text-muted-foreground">New libraries set themselves up on the <Link to="/get-started" className="font-semibold text-primary underline">Set up your library</Link> page.</p>
     </section>
   );
 }

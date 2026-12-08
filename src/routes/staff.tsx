@@ -209,13 +209,17 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
           </AlertDialog>
         </div>
         {live.length === 0 ? <p className="mt-3 text-muted-foreground">Only the sample characters are on the TV.</p> : (
-          <ul className="mt-4 grid gap-3">
-            {live.slice().reverse().map((s) => (
+          <div className="mt-4 grid gap-6">
+          {d.screens.filter((sc) => live.some((s) => s.screenId === sc.id)).concat(live.some((s) => !d.screens.some((sc) => sc.id === s.screenId)) ? [{ ...d.screens[0]!, id: "__other", label: "Other screens" }] : []).map((sc) => (
+          <div key={sc.id}>
+          {multi && <h3 className="mb-2 font-display text-xl">{sc.label} <span className="text-base text-muted-foreground">({live.filter((s) => sc.id === "__other" ? !d.screens.some((x) => x.id === s.screenId) : s.screenId === sc.id).length})</span></h3>}
+          <ul className="grid gap-3">
+            {live.filter((s) => sc.id === "__other" ? !d.screens.some((x) => x.id === s.screenId) : s.screenId === sc.id).slice().reverse().map((s) => (
               <li key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-border p-2 sm:flex">
                 <Thumb url={s.url} size="sm" />
                 <div className="min-w-0 sm:flex-1">
                   <p className="truncate font-display text-lg">{s.firstName ?? "No name"} {s.nameHidden && <span className="text-sm text-muted-foreground">(name hidden)</span>}</p>
-                  <p className="text-sm text-muted-foreground">{labelFor(s.characterId)}{multi ? ` · ${screenName(s.screenId)}` : ""} · {new Date(s.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
+                  <p className="text-sm text-muted-foreground">{labelFor(s.characterId)} · {new Date(s.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
                 </div>
                 <div className="col-span-2 flex gap-2">
                   {s.firstName && (
@@ -228,6 +232,9 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
               </li>
             ))}
           </ul>
+          </div>
+          ))}
+          </div>
         )}
       </section>
         </TabsContent>
