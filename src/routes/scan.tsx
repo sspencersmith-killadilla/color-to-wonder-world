@@ -127,8 +127,6 @@ function ScanPage() {
     setCountdown(RESET_SECONDS);
     const iv = setInterval(() => setCountdown((c) => c - 1), 1000);
     const to = setTimeout(reset, RESET_SECONDS * 1000);
-    if (catalogQuery.isError) return <PageShell title="Scan your drawing"><h1 className="text-3xl font-bold">This screen is unavailable</h1><p className="mt-3 text-lg">Please ask library staff for an active screen before scanning your drawing.</p><Button className="mt-4 min-h-12" onClick={() => void catalogQuery.refetch()}>Try again</Button></PageShell>;
-
   return () => { clearInterval(iv); clearTimeout(to); };
   }, [step, reset]);
 
@@ -216,6 +214,8 @@ function ScanPage() {
       setStatus("error"); // keep the cutout so they can retry
     }
   };
+
+  if (catalogQuery.isError) return <PageShell title="Scan your drawing"><h1 className="text-3xl font-bold">This screen is unavailable</h1><p className="mt-3 text-lg">Please ask library staff for an active screen before scanning your drawing.</p><Button className="mt-4 min-h-12" onClick={() => void catalogQuery.refetch()}>Try again</Button></PageShell>;
 
   return (
     <PageShell title="Scanner">

@@ -259,7 +259,7 @@ export const setWorldArchived = createServerFn({ method: "POST" })
     const archived = updateArchivedCharacters(settings.archived_worlds, data.id, data.archived);
     const { error } = await (await admin()).from("world_settings").update({ archived_worlds: archived }).eq("city_id", city);
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return { ok: true, archivedWorlds: archived };
   });
 
 export const setScreenArchived = createServerFn({ method: "POST" })

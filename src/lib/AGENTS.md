@@ -1,3 +1,6 @@
 # Library data rules
 
 - Sheet archives are per-library IDs in settings, filtered only from scanner/print choices; retain the full catalog for TV drawings and matching. Why: reversible without losing artwork.
+- Owner operations live in owner.functions.ts / owner.server.ts and verify the encrypted owner session on every call; never accept staff credentials. Why: separate site administration.
+- Screen archives retain IDs and settings; explicit unavailable public screens fail closed without fallback. World archives hide picker choices only. Why: reversible archives and tenant safety.
+- deleteScans drains bounded city-scoped batches and checks storage removal before row deletion. Why: cleanup must not silently leave pictures.

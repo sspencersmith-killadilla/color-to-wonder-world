@@ -76,7 +76,10 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
   const archiveWorld = useServerFn(setWorldArchived);
   const worldArchive = useMutation({
     mutationFn: (v: { id: string; archived: boolean }) => archiveWorld({ data: { pin, ...v } }),
-    onSuccess: (_r, v) => { toast.success(v.archived ? "World archived." : "World restored."); void qc.invalidateQueries({ queryKey: ["catalog"] }); },
+    onSuccess: (r, v) => {
+      qc.setQueriesData<{ archivedWorlds: string[] }>({ queryKey: ["catalog", pin] }, (old) => old ? { ...old, archivedWorlds: r.archivedWorlds } : old);
+      toast.success(v.archived ? "World archived." : "World restored."); void qc.invalidateQueries({ queryKey: ["catalog"] });
+    },
     onError: () => toast.error("Couldn’t change this world."),
   });
   const [sheetTab, setSheetTab] = useState<"active" | "archived">("active");

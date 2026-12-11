@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as GetStartedRouteImport } from './routes/get-started'
+import { Route as OwnerRouteImport } from './routes/owner'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as TemplatesRouteImport } from './routes/templates'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const GetStartedRoute = GetStartedRouteImport.update({
   id: '/get-started',
   path: '/get-started',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerRoute = OwnerRouteImport.update({
+  id: '/owner',
+  path: '/owner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScanRoute = ScanRouteImport.update({
@@ -62,6 +68,7 @@ const ApiPublicNightlyCleanupRoute = ApiPublicNightlyCleanupRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/get-started': typeof GetStartedRoute
+  '/owner': typeof OwnerRoute
   '/scan': typeof ScanRoute
   '/staff': typeof StaffRoute
   '/templates': typeof TemplatesRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/get-started': typeof GetStartedRoute
+  '/owner': typeof OwnerRoute
   '/scan': typeof ScanRoute
   '/staff': typeof StaffRoute
   '/templates': typeof TemplatesRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/get-started': typeof GetStartedRoute
+  '/owner': typeof OwnerRoute
   '/scan': typeof ScanRoute
   '/staff': typeof StaffRoute
   '/templates': typeof TemplatesRoute
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/get-started'
+    | '/owner'
     | '/scan'
     | '/staff'
     | '/templates'
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/get-started'
+    | '/owner'
     | '/scan'
     | '/staff'
     | '/templates'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/get-started'
+    | '/owner'
     | '/scan'
     | '/staff'
     | '/templates'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   GetStartedRoute: typeof GetStartedRoute
+  OwnerRoute: typeof OwnerRoute
   ScanRoute: typeof ScanRoute
   StaffRoute: typeof StaffRoute
   TemplatesRoute: typeof TemplatesRoute
@@ -148,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/get-started'
       fullPath: '/get-started'
       preLoaderRoute: typeof GetStartedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner': {
+      id: '/owner'
+      path: '/owner'
+      fullPath: '/owner'
+      preLoaderRoute: typeof OwnerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scan': {
@@ -198,6 +218,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   GetStartedRoute: GetStartedRoute,
+  OwnerRoute: OwnerRoute,
   ScanRoute: ScanRoute,
   StaffRoute: StaffRoute,
   TemplatesRoute: TemplatesRoute,

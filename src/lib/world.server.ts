@@ -114,19 +114,23 @@ export function lifetimeCutoff(minutes: number, now = Date.now()) {
 
 /** Deletes scans and their pictures, only within one city. */
 export async function deleteScans(ids: string[] | "all", city: string) {
-  const q = supabaseAdmin.from("scans").select("id,image_path").eq("city_id", city);
-  const { data, error } = ids === "all" ? await q : await q.in("id", ids);
-  if (error) throw new Error(error.message);
-  const paths = data.map((r) => r.image_path);
-  for (let i = 0; i < paths.length; i += 100) {
-    await supabaseAdmin.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+  let removed = 0;
+  const batches = ids === "all" ? ["all" as const] : Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
+  for (const batch of batches) {
+    for (;;) {
+      let q = supabaseAdmin.from("scans").select("id,image_path").eq("city_id", city).order("id").limit(100);
+      if (batch !== "all") q = q.in("id", batch);
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      if (data.length === 0) break;
+      const storage = await supabaseAdmin.storage.from(BUCKET).remove(data.map((r) => r.image_path));
+      if (storage.error) throw new Error(storage.error.message);
+      const deletion = await supabaseAdmin.from("scans").delete().eq("city_id", city).in("id", data.map((r) => r.id));
+      if (deletion.error) throw new Error(deletion.error.message);
+      removed += data.length;
+    }
   }
-  const delIds = data.map((r) => r.id);
-  for (let i = 0; i < delIds.length; i += 200) {
-    const r = await supabaseAdmin.from("scans").delete().in("id", delIds.slice(i, i + 200));
-    if (r.error) throw new Error(r.error.message);
-  }
-  return delIds.length;
+  return removed;
 }
 
 /** Nightly privacy cleanup for every city at its own closing time; safe to call often. */
@@ -138,7 +142,8 @@ export async function runCleanupIfDue() {
     const { date, hm } = localParts(s.timezone);
     if (!cleanupDue(hm, date, s.cleanup_time, s.last_cleanup_date)) continue;
     const removed = await deleteScans("all", s.city_id);
-    await supabaseAdmin.from("world_settings").update({ last_cleanup_date: date }).eq("city_id", s.city_id);
+    const completion = await supabaseAdmin.from("world_settings").update({ last_cleanup_date: date }).eq("city_id", s.city_id);
+    if (completion.error) throw new Error(completion.error.message);
     results.push({ city: s.city_id, removed });
   }
   return { ran: results.length > 0, results };

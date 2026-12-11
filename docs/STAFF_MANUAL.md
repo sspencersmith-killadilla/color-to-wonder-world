@@ -138,7 +138,10 @@ Each TV is a "screen" with its own world, demo characters, and drawings. Your fi
 
 - Tap a screen's card to select it — it shows **Editing**. The world you choose next applies to that screen.
 - **Demo characters** switch — shows or hides the example characters on that TV.
-- **Remove** — deletes the screen (not available for the first screen).
+- **Archive** — temporarily stops using the screen without deleting its settings or drawings. Find it under **Archived screens** and tap **Restore** to reuse the same links. Keep at least one active screen.
+- **Remove** — retires the screen permanently (not available for the first screen). Use Archive when it will be used later.
+
+Archived screen links stop accepting new drawings and printing sheets. They never switch to another library or screen. Restore the screen before using its old QR codes. Existing drawings still follow nightly deletion.
 
 Important: a sheet printed for one room always sends drawings to that room's TV. Keep each room's sheets in that room.
 
@@ -147,6 +150,10 @@ Important: a sheet printed for one room always sends drawings to that room's TV.
 ### Choose a world
 
 Select a screen, then pick a built-in world (such as the classic Wonderland, Ocean Reef, Outer Space, Enchanted Kingdom, or Sunny Town) or one you uploaded. The TV changes within seconds.
+
+### Archive and restore a world
+
+Use **Active worlds** and **Archived worlds** in the world picker. Tap **Archive** to hide a built-in or uploaded world from future selection. TVs already using it keep their scenery; no drawings, area paths or artwork are deleted. Open **Archived worlds** and tap **Restore** to offer it again. This affects only your library.
 
 ### Upload your own world
 
@@ -287,6 +294,10 @@ After a successful sign-up, the page shows a launch kit with three links, each w
 Below them are **Go to your staff dashboard** and **Print this page**. Ask them to print or bookmark the launch page before closing it: it's the only place the three links appear together, and their PIN is not repeated there.
 
 If they close the page too soon, nothing is broken — the links can be typed again. Their first screen is always `WEB_NAME-main`, so the TV link is `/world?screen=WEB_NAME-main` and the sheets link is `/templates?screen=WEB_NAME-main`.
+
+### Site owner management
+
+The site owner uses a separate `/owner` page, protected by a private owner password, not any library staff PIN. Only the owner can list libraries, reset another library's PIN or remove its workspace. This does not put a Cities list back in staff portals. See [Owner manual](OWNER_MANUAL.md) for the owner's instructions.
 
 ### Staff privacy between libraries
 
