@@ -180,12 +180,6 @@ export async function getKeepsakeScan(id: string) {
   return { characterId: data.character_id, name: data.first_name, url: urls[data.image_path] ?? "" };
 }
 
-export async function listCities() {
-  const { data, error } = await supabaseAdmin.from("cities").select("id,name").eq("active", true).order("created_at", { ascending: true });
-  if (error) throw new Error(error.message);
-  return data;
-}
-
 export async function getCityName(id: string) {
   const { data } = await supabaseAdmin.from("cities").select("name").eq("id", id).eq("active", true).maybeSingle();
   return data?.name ?? null;
@@ -203,20 +197,6 @@ export async function createCity(id: string, name: string, pin: string, timezone
     await supabaseAdmin.from("cities").delete().eq("id", id);
     throw new Error(sc.error.message);
   }
-}
-
-export async function setCityPin(id: string, pin: string) {
-  const salt = crypto.randomUUID();
-  const { error } = await supabaseAdmin.from("cities").update({ pin_salt: salt, pin_hash: await hashPin(pin, salt) }).eq("id", id).neq("id", MAIN_CITY);
-  if (error) throw new Error(error.message);
-}
-
-export async function removeCity(id: string) {
-  if (id === MAIN_CITY) throw new Error("The main city can't be removed");
-  await deleteScans("all", id);
-  await supabaseAdmin.from("screens").update({ active: false }).eq("city_id", id);
-  const { error } = await supabaseAdmin.from("cities").update({ active: false }).eq("id", id);
-  if (error) throw new Error(error.message);
 }
 
 /** One self-service city per visitor address per hour; addresses are stored only as salted hashes. */

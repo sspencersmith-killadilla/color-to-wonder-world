@@ -1,0 +1,2 @@
+ALTER TABLE public.world_settings ADD COLUMN archived_characters jsonb NOT NULL DEFAULT '[]'::jsonb;
+COMMENT ON COLUMN public.world_settings.archived_characters IS 'Character IDs archived by this library; preserved in the full catalog for existing drawings and outline reference matching.';

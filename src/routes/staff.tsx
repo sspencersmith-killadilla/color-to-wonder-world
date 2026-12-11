@@ -20,7 +20,6 @@ import { ScreensPanel } from "@/components/staff/ScreensPanel";
 import { THEMES } from "@/lib/themes";
 import { getCityLabel, getStaffData, staffAction, staffLogin, updateScreen, updateSettings } from "@/lib/world.functions";
 import { CITY_ID, staffCredential } from "@/lib/cities";
-import { CitiesPanel } from "@/components/staff/CitiesPanel";
 
 export const Route = createFileRoute("/staff")({
   validateSearch: (search: Record<string, unknown>): { tab?: "approvals" | "setup"; city?: string } => {
@@ -44,8 +43,12 @@ export const Route = createFileRoute("/staff")({
 const PIN_KEY = "storyworld-staff-pin";
 
 function StaffPage() {
-  const [pin, setPin] = useState<string | null>(null);
   const city = Route.useSearch().city;
+  return <StaffSession key={city ?? "main"} city={city} />;
+}
+
+function StaffSession({ city }: { city: string | undefined }) {
+  const [pin, setPin] = useState<string | null>(null);
   const storeKey = `${PIN_KEY}:${city ?? "main"}`;
   useEffect(() => { setPin(sessionStorage.getItem(storeKey)); }, [storeKey]);
   const signOut = () => { sessionStorage.removeItem(storeKey); setPin(null); };
@@ -96,7 +99,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   const [picked, setScreenId] = useState<string | null>(null);
   const q = useQuery({ queryKey: key, queryFn: () => fetchData({ data: { pin } }), refetchInterval: 30_000, retry: false });
   const screenId = picked ?? q.data?.screens[0]?.id ?? "main";
-  const { characters, worlds } = useCatalog(screenId);
+  const { characters, worlds } = useCatalog(picked ?? q.data?.screens[0]?.id, pin);
   const labelFor = (id: string) => characters.find((c) => c.id === id)?.label ?? "Character";
 
   useEffect(() => {
@@ -210,7 +213,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         </div>
         {live.length === 0 ? <p className="mt-3 text-muted-foreground">Only the sample characters are on the TV.</p> : (
           <div className="mt-4 grid gap-6">
-          {d.screens.filter((sc) => live.some((s) => s.screenId === sc.id)).concat(live.some((s) => !d.screens.some((sc) => sc.id === s.screenId)) ? [{ ...d.screens[0]!, id: "__other", label: "Other screens" }] : []).map((sc) => (
+          {d.screens.filter((sc) => live.some((s) => s.screenId === sc.id)).concat(live.some((s) => !d.screens.some((sc) => sc.id === s.screenId)) ? [{ id: "__other", label: "Other screens", theme: "storybook", showSamples: false }] : []).map((sc) => (
           <div key={sc.id}>
           {multi && <h3 className="mb-2 font-display text-xl">{sc.label} <span className="text-base text-muted-foreground">({live.filter((s) => sc.id === "__other" ? !d.screens.some((x) => x.id === s.screenId) : s.screenId === sc.id).length})</span></h3>}
           <ul className="grid gap-3">
@@ -261,7 +264,6 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
 
       <ContentStudio pin={pin} screenId={screen?.id ?? screenId} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? screenId, theme })} />
 
-      {d.city.isMain && <CitiesPanel pin={pin} />}
 
         </TabsContent>
       </Tabs>

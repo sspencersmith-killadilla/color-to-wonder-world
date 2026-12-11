@@ -538,4 +538,8 @@ For server failures, configuration, backups, or recovery, contact the library's 
 
 ## Hosting other cities on this site
 
-Staff of the main installation can open **Settings & worlds → Cities** and add another library or city with a name, a short web name, its own staff PIN and its time zone. Each city gets its own staff page (`/staff?city=<web name>`) and first TV (`/world?screen=<web name>-main`); use **Copy staff link** and **Copy TV link** to send them. Each city has its own screens, worlds, characters, settings and nightly cleanup, and cannot see other cities' drawings. Sheets printed from a city's screen carry that screen in their QR code, so drawings go to the right city.
+Any library can choose **Set up your library** in the top bar, or open `/get-started`, to create its own workspace with a name, web name, its own PIN and time zone. No existing staff PIN or permission is required. One network may create one library per hour. The launch page gives staff, TV and coloring-sheet links to copy or print.
+
+Every staff portal, including the founding library's, shows and manages only its own library. There is no other-city directory, PIN reset or city removal in the staff dashboard. Sheets printed from a library's screen carry that screen in their QR code, so drawings go to the right city.
+
+To put coloring sheets away temporarily, open **Settings & worlds → Coloring sheets**, then use the archive icon. **Archived sheets** has restore icons to bring them back. This applies to built-in and uploaded sheets across your library's screens only. Archived sheets cannot submit new drawings, but existing TV drawings and keepsakes are not deleted.

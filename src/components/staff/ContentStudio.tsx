@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, ImagePlus, Mountain, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, ImagePlus, Mountain, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -12,7 +12,7 @@ import {
 } from "@/lib/characters/registry";
 import { sheetSvg } from "@/lib/characters/sheet";
 import { THEMES } from "@/lib/themes";
-import { addCustomCharacter, addCustomWorld, removeCustomCharacter, removeCustomWorld, setCharacterWorlds } from "@/lib/world.functions";
+import { addCustomCharacter, addCustomWorld, removeCustomCharacter, removeCustomWorld, setCharacterWorlds, setSheetArchived } from "@/lib/world.functions";
 import { allowedInWorld } from "@/lib/world-rules";
 import { CLASSIC_AREAS, worldAreasSchema, type WorldAreas } from "@/lib/world-areas";
 import { EditWorldAreas, WorldAreaEditor } from "./WorldAreaEditor";
@@ -71,8 +71,15 @@ async function fileToBackdrop(file: File): Promise<string> {
 
 export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { pin: string; screenId: string; theme: string; onTheme: (id: string) => void; screenLabel?: string | undefined }) {
   const qc = useQueryClient();
-  const { characters, worlds, characterWorlds } = useCatalog(screenId);
-  const custom = characters.filter((c) => c.custom);
+  const { characters, worlds, characterWorlds, archivedCharacters } = useCatalog(screenId, pin);
+  const [sheetTab, setSheetTab] = useState<"active" | "archived">("active");
+  const archiveSheet = useServerFn(setSheetArchived);
+  const archive = useMutation({
+    mutationFn: (v: { characterId: string; archived: boolean }) => archiveSheet({ data: { pin, ...v } }),
+    onSuccess: (_r, v) => { toast.success(v.archived ? "Sheet archived." : "Sheet restored."); void qc.invalidateQueries({ queryKey: ["catalog"] }); },
+    onError: () => toast.error("Couldn’t change this sheet. Please try again."),
+  });
+  const sheets = characters.filter((c) => archivedCharacters.includes(c.id) === (sheetTab === "archived"));
   const addWorld = useServerFn(addCustomWorld);
   const removeWorld = useServerFn(removeCustomWorld);
   const setWorlds = useServerFn(setCharacterWorlds);
@@ -301,18 +308,26 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
           </div>
         </div>
 
-        {custom.length > 0 && (
+        {characters.length > 0 && (
           <div className="mt-8">
-            <h3 className="font-display text-xl">Sheets you've added</h3>
+            <h3 className="font-display text-xl">Coloring sheets</h3>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Coloring sheet status">
+              <Button variant={sheetTab === "active" ? "default" : "outline"} className="min-h-12" aria-pressed={sheetTab === "active"} onClick={() => setSheetTab("active")}>Active sheets</Button>
+              <Button variant={sheetTab === "archived" ? "default" : "outline"} className="min-h-12" aria-pressed={sheetTab === "archived"} onClick={() => setSheetTab("archived")}><Archive /> Archived sheets</Button>
+            </div>
+            {sheets.length === 0 && <p className="mt-3 text-muted-foreground">{sheetTab === "archived" ? "No archived sheets." : "No active sheets."}</p>}
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {custom.map((c) => (
+              {sheets.map((c) => (
                 <li key={c.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border p-2">
-                  <img src={c.artUrl} alt="" className="size-14 rounded-lg bg-white object-contain p-1" />
+                  {c.artUrl ? <img src={c.artUrl} alt="" className="size-14 rounded-lg bg-card object-contain p-1" /> : <span className="grid size-14 place-items-center text-3xl" aria-hidden>{c.emoji}</span>}
                   <div className="min-w-0">
                     <p className="truncate font-display text-lg">{c.label}</p>
                     <p className="text-sm text-muted-foreground">{ZONE_LABELS[c.zone]} · {MOTION_LABELS[c.motion]}</p>
                   </div>
-                  <Button variant="outline" size="icon" className="size-12" aria-label={`Remove ${c.label}`} onClick={() => del.mutate(c.id)}><Trash2 /></Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="icon" className="size-12" disabled={archive.isPending} title={`${sheetTab === "archived" ? "Restore" : "Archive"} ${c.label}`} aria-label={`${sheetTab === "archived" ? "Restore" : "Archive"} ${c.label}`} onClick={() => archive.mutate({ characterId: c.id, archived: sheetTab !== "archived" })}>{sheetTab === "archived" ? <ArchiveRestore /> : <Archive />}</Button>
+                    {c.custom && <Button variant="outline" size="icon" className="size-12" title={`Remove ${c.label}`} aria-label={`Remove ${c.label}`} onClick={() => del.mutate(c.id)}><Trash2 /></Button>}
+                  </div>
                 </li>
               ))}
             </ul>

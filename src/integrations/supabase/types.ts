@@ -215,6 +215,7 @@ export type Database = {
       world_settings: {
         Row: {
           approval_mode: boolean
+          archived_characters: NonNullable<Json>
           character_minutes: number
           character_worlds: NonNullable<Json>
           city_id: string
@@ -233,6 +234,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approval_mode?: boolean
+          archived_characters?: NonNullable<Json>
           character_minutes?: number
           character_worlds?: NonNullable<Json>
           city_id?: string
@@ -250,6 +252,7 @@ export type Database = {
         }
         Update: {
           approval_mode?: boolean
+          archived_characters?: NonNullable<Json>
           character_minutes?: number
           character_worlds?: NonNullable<Json>
           city_id?: string

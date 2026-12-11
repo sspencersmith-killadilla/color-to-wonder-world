@@ -24,3 +24,7 @@
 - [x] Take-home keepsake QR on scan success (link expires at nightly cleanup)
 - [x] storyworldlive.shrinkify.org: public scanner verified live without sign-in
 - [x] Real iPhone photos of correct sheets scored low (43%); matcher now aligns each region of the sheet separately
+
+- [x] Remove cross-city staff visibility and management, and test isolation
+- [x] Add library-owned sheet archives and restoration, and verify the staff-to-sheets flow
+- [x] Update staff instructions and save changes

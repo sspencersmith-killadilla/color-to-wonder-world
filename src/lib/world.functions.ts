@@ -7,9 +7,10 @@ import { checkName } from "./name-filter";
 import { worldAreasSchema } from "./world-areas";
 import { CUSTOM_WORLD_ID, WORLD_IMAGE_DATA_URL, parseCharacterWorlds } from "./world-rules";
 import {
-  customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin, listCities, createCity, setCityPin, removeCity, getCityName, MAIN_CITY,
+  customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin, createCity, getCityName, MAIN_CITY,
 } from "./world.server";
 import { CITY_ID } from "./cities";
+import { parseArchivedCharacters, updateArchivedCharacters } from "./sheet-archive";
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
 const MAX_PNG_BYTES = 3 * 1024 * 1024;
@@ -32,6 +33,8 @@ export const submitScan = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const screen = await getScreen(data.screenId);
     if (!CHARACTER_IDS.includes(data.characterId) && !(await customCharacterExists(data.characterId, screen.cityId))) throw new Error("Unknown character");
+    const settings = await getSettings(screen.cityId);
+    if (parseArchivedCharacters(settings.archived_characters).includes(data.characterId)) throw new Error("This coloring sheet is archived. Please choose another sheet.");
     const nameCheck = checkName(data.firstName);
     if (!nameCheck.ok) throw new Error(nameCheck.reason);
     const bytes = Uint8Array.from(atob(data.pngBase64), (c) => c.charCodeAt(0));
@@ -218,8 +221,32 @@ export const getCatalog = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
   const screen = await getScreen(data.screen);
   const [custom, worlds, settings] = await Promise.all([listCustomCharacters(screen.cityId), listCustomWorlds(screen.cityId), getSettings(screen.cityId)]);
-  return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds) };
+  return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds), archivedCharacters: parseArchivedCharacters(settings.archived_characters) };
 });
+
+/** Staff catalogs never resolve through a public screen fallback or another library. */
+export const getStaffCatalog = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ screen: screenIdSchema.optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const city = await requireStaff(data.pin);
+    const screens = await listScreens(city);
+    const screen = data.screen ? screens.find((s) => s.id === data.screen) : screens[0];
+    if (!screen) throw new Error("Screen unavailable for this library");
+    const [custom, worlds, settings] = await Promise.all([listCustomCharacters(city), listCustomWorlds(city), getSettings(city)]);
+    return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds), archivedCharacters: parseArchivedCharacters(settings.archived_characters) };
+  });
+
+export const setSheetArchived = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ characterId: z.string().min(1).max(64), archived: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const city = await requireStaff(data.pin);
+    if (!CHARACTER_IDS.includes(data.characterId) && !(await customCharacterExists(data.characterId, city))) throw new Error("Unknown character");
+    const settings = await getSettings(city);
+    const archived = updateArchivedCharacters(settings.archived_characters, data.characterId, data.archived);
+    const { error } = await (await admin()).from("world_settings").update({ archived_characters: archived }).eq("city_id", city);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
 
 // Public: an uploaded world's background picture (fetched separately so the catalog stays small).
 export const getWorldImage = createServerFn({ method: "GET" })
@@ -325,25 +352,7 @@ export const getKeepsake = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => ({ keepsake: await getKeepsakeScan(data.id) }));
 
-// Cities: each library system has its own PIN, screens, settings, worlds, characters and scans.
-// Only staff of the main (founding) installation can add or remove cities.
-const requireMain = async (pin: string) => {
-  const city = await requireStaff(pin);
-  if (city !== MAIN_CITY) throw new Error("Only the main installation can manage cities");
-};
 const cityPin = z.string().regex(/^\d{4,12}$/);
-
-export const getCities = createServerFn({ method: "POST" })
-  .inputValidator((d) => pinSchema.parse(d))
-  .handler(async ({ data }) => { await requireMain(data.pin); return { cities: await listCities() }; });
-
-export const changeCityPin = createServerFn({ method: "POST" })
-  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CITY_ID), cityPin }).parse(d))
-  .handler(async ({ data }) => { await requireMain(data.pin); await setCityPin(data.id, data.cityPin); return { ok: true }; });
-
-export const deleteCity = createServerFn({ method: "POST" })
-  .inputValidator((d) => pinSchema.extend({ id: z.string().regex(CITY_ID) }).parse(d))
-  .handler(async ({ data }) => { await requireMain(data.pin); await removeCity(data.id); return { ok: true }; });
 
 /** Public: a city's display name for the staff sign-in screen. */
 export const getCityLabel = createServerFn({ method: "GET" })

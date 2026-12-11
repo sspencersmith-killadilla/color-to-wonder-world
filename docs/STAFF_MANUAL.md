@@ -182,9 +182,19 @@ The area you choose decides where it lives on the TV. A grounds character given 
 
 Each character can be limited to certain worlds. If none are chosen, it appears in all worlds. This controls the TV, the scanner, and the sheets page together. Characters are also hidden automatically from worlds whose area for them is switched off.
 
+### Archive and restore coloring sheets
+
+In **Settings & worlds**, scroll to **Coloring sheets** below the add-sheet form. **Active sheets** lists both built-in and uploaded sheets for your library.
+
+1. Tap the archive icon next to a sheet to put it away without deleting its artwork.
+2. It is no longer offered on your library's coloring-sheet page or in the scanner. An old printed sheet cannot submit a new drawing while it is archived; restore it first.
+3. Tap **Archived sheets** to find it later, then tap its restore icon to bring it back. Its world assignments still apply.
+
+Archives affect every screen in your library, but never another library. Drawings already on the TV and their keepsakes remain available until the usual time limit or deletion. The full outline reference catalog is retained for matching.
+
 ### Remove a custom character
 
-Use its remove button in the content studio. Drawings already on the TV stay until they leave or are deleted.
+The trash button on uploaded sheets removes them from the catalog. Use **Archive** instead when you may want them back later. Built-in sheets can be archived, not deleted.
 
 ## 9. Printing sheets and the sheet QR code
 
@@ -237,10 +247,7 @@ If a family asks for a drawing to be deleted immediately, find it under **On the
 
 The main site can host other cities or library systems. Each gets its own fully separate StoryWorld: its own staff PIN, screens, worlds, characters, settings, approval queue and closing-time cleanup. Cities never see each other's drawings or settings.
 
-There are two ways a library can get its own StoryWorld:
-
-- **They sign themselves up** at `https://storyworldlive.shrinkify.org/get-started` — no permission, no account, and no main PIN involved. This is the usual route, described in the next three subsections.
-- The dashboard cannot add cities; main staff only manage existing ones from **Cities**.
+Libraries create their own workspace at `https://storyworldlive.shrinkify.org/get-started` — no permission, no account, and no main PIN involved. Staff dashboards do not list, change PINs for, or remove other cities, including the founding library's dashboard.
 
 ### Self-service sign-up: /get-started
 
@@ -279,50 +286,24 @@ After a successful sign-up, the page shows a launch kit with three links, each w
 
 Below them are **Go to your staff dashboard** and **Print this page**. Ask them to print or bookmark the launch page before closing it: it's the only place the three links appear together, and their PIN is not repeated there.
 
-If they close the page too soon, nothing is broken — the links can be typed again. Their first screen is always `WEB_NAME-main`, so the TV link is `/world?screen=WEB_NAME-main` and the sheets link is `/templates?screen=WEB_NAME-main`. Main staff can also copy the staff and TV links from the city's card in the **Cities** section.
+If they close the page too soon, nothing is broken — the links can be typed again. Their first screen is always `WEB_NAME-main`, so the TV link is `/world?screen=WEB_NAME-main` and the sheets link is `/templates?screen=WEB_NAME-main`.
 
-### Adding a city
+### Staff privacy between libraries
 
-Cities can only be added from the public **Set up your library** page (`/get-started`). The staff dashboard's **Cities** section lists existing cities so main staff can copy links, change PINs or remove them.
+Every library's staff portal shows only its own screens, settings, worlds, coloring sheets, archives and approval queue. This also applies to the founding library: its staff have no directory of other cities and cannot change another library's PIN or remove its workspace. Creating another library is only possible through **Set up your library**.
 
-### Send them their links
-
-On the city's card:
-
-- **Copy staff link** — `https://storyworldlive.shrinkify.org/staff?city=riverside`
-- **Copy TV link** — opens their first TV.
-
-Send the PIN separately from the links (for example by phone), not in the same email.
-
-### Change a city's PIN
-
-Type a new 4–12 digit PIN in the city's **New PIN** box and tap **Change PIN**. Their staff must sign in again with the new PIN. Use this if they forget it or a staff member leaves.
-
-### Remove a city
-
-Tap the trash button and confirm **Remove city**. Their screens stop working, their drawings are deleted, and their staff can no longer sign in. Do this only when they've finished with the service.
-
-### What the main site controls vs. what cities control
-
-| Main site staff | City staff |
-| --- | --- |
-| Add, re-PIN and remove cities | Sign themselves up at `/get-started` (one per network per hour) |
-| Their own (main) screens and settings | Their own screens, worlds, characters, sheets |
-| | Their own approval queue and Clear the world |
-| | Their own time zone and cleanup time |
-
-Main staff cannot see a city's queue from the main dashboard; to help a city, sign in with their staff link and PIN.
+Public TV and coloring-sheet links remain public so families can use them; this does not grant staff access to another library's private queue or settings.
 
 ## 15. Running StoryWorld as a city (not the main site)
 
-If you are staff at a library that has its own StoryWorld — whether you set it up yourself at `/get-started` or the main site added you:
+If you are staff at a library that has its own StoryWorld — set up through `/get-started`:
 
 1. Always use your own staff link (`/staff?city=YOUR_WEB_NAME`). Your PIN only works there; the main PIN does not open your dashboard, and your PIN doesn't open anyone else's.
-2. Your dashboard works exactly as described in sections 4–13. You won't see the Cities section.
+2. Your dashboard works exactly as described in sections 4–13. You see only your library's information.
 3. Set your time zone and cleanup time first.
 4. Add screens for each room, and **always print sheets from your own screen's Print sheets button** so the QR codes send drawings to your TVs.
 5. Your first screen can't be removed.
-6. If you forget your PIN, ask the main site's administrator to set a new one.
+6. Keep your library PIN safely with your library's administrator. Other libraries cannot reset it from their staff portal.
 
 If your library set itself up at `/get-started`, everything above applies to you too — you are the administrator of your own workspace, and the main site never had to approve it. Your launch page (section 14) has your staff, TV and sheets links; your first screen is always `WEB_NAME-main`.
 
@@ -351,6 +332,6 @@ If your library set itself up at `/get-started`, everything above applies to you
 
 **Close:** Automatic deletion at closing time. Optional **Clear the world**. **Lock** the dashboard.
 
-**Cities (main staff only):** Settings & worlds → Cities → add, copy links, change PIN, remove.
+**Archive sheets:** Settings & worlds → Coloring sheets → archive icon. Bring them back from **Archived sheets**.
 
 **New library, no permission needed:** `/get-started` → name, web name, own PIN, time zone → print the launch page. One library per network per hour.
