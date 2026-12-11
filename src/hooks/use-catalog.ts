@@ -22,5 +22,5 @@ export function useCatalog(screen?: string, staffPin?: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [characters, theme, JSON.stringify(characterWorlds), JSON.stringify(areas), JSON.stringify(archivedCharacters)],
   );
-  return { characters, archivedCharacters, available, theme, areas, worlds: q.data?.worlds ?? [], characterWorlds, query: q };
+  return { characters, archivedWorlds: q.data?.archivedWorlds ?? [], archivedCharacters, available, theme, areas, worlds: q.data?.worlds ?? [], characterWorlds, query: q };
 }

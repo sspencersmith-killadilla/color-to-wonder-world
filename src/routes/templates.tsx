@@ -29,7 +29,7 @@ function Templates() {
   const [origin, setOrigin] = useState<string | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
   const { screen } = Route.useSearch();
-  const { available: characters } = useCatalog(screen);
+  const { available: characters, query } = useCatalog(screen);
 
   const print = (id: string) => {
     setPrinting(id);
@@ -47,8 +47,9 @@ function Templates() {
       <p className="mt-2 max-w-2xl text-lg text-muted-foreground print:hidden">
         Print on letter or A4 paper. Keep the four black corners visible when you scan.
       </p>
+      {query.isError && <p role="alert" className="mt-6 text-lg">This screen is unavailable. Please ask library staff for an active screen.</p>}
       <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-        {characters.map((def) => (
+        {(query.isSuccess ? characters : []).map((def) => (
           <article key={def.id} className="flex flex-col gap-4 rounded-[1.75rem] bg-card p-4 shadow-pop print:shadow-none">
             <div
               className={`aspect-[8.5/11] overflow-hidden rounded-xl border border-border bg-card ${printing === def.id ? "print-target" : ""}`}

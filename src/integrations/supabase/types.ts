@@ -184,6 +184,7 @@ export type Database = {
       screens: {
         Row: {
           active: boolean
+          archived: boolean
           city_id: string
           created_at: string
           id: string
@@ -194,6 +195,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          archived?: boolean
           city_id?: string
           created_at?: string
           id: string
@@ -203,6 +205,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          archived?: boolean
           city_id?: string
           created_at?: string
           id?: string
@@ -216,6 +219,7 @@ export type Database = {
         Row: {
           approval_mode: boolean
           archived_characters: NonNullable<Json>
+          archived_worlds: NonNullable<Json>
           character_minutes: number
           character_worlds: NonNullable<Json>
           city_id: string
@@ -235,6 +239,7 @@ export type Database = {
         Insert: {
           approval_mode?: boolean
           archived_characters?: NonNullable<Json>
+          archived_worlds?: NonNullable<Json>
           character_minutes?: number
           character_worlds?: NonNullable<Json>
           city_id?: string
@@ -253,6 +258,7 @@ export type Database = {
         Update: {
           approval_mode?: boolean
           archived_characters?: NonNullable<Json>
+          archived_worlds?: NonNullable<Json>
           character_minutes?: number
           character_worlds?: NonNullable<Json>
           city_id?: string

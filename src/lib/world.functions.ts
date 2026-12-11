@@ -94,7 +94,7 @@ export const getStaffData = createServerFn({ method: "POST" })
   .inputValidator((d) => pinSchema.parse(d))
   .handler(async ({ data }) => {
     const city = await requireStaff(data.pin);
-    const [settings, screens, cityName] = await Promise.all([getSettings(city), listScreens(city), getCityName(city)]);
+    const [settings, screens, cityName] = await Promise.all([getSettings(city), listScreens(city, true), getCityName(city)]);
     const cutoff = lifetimeCutoff(settings.character_minutes);
     const { data: rows, error } = await (await admin())
       .from("scans").select("id,character_id,first_name,name_hidden,image_path,status,created_at,screen_id,outline_score,review_reason")
@@ -108,7 +108,8 @@ export const getStaffData = createServerFn({ method: "POST" })
         approvalMode: settings.approval_mode, soundOn: settings.sound_on, reloadTime: settings.reload_time,
         cleanupTime: settings.cleanup_time, timezone: settings.timezone, characterMinutes: settings.character_minutes, zoneLimit: settings.zone_limit,
       },
-      screens,
+      screens: screens.filter((s) => !s.archived),
+      archivedScreens: screens.filter((s) => s.archived),
       city: { id: city, name: cityName ?? city, isMain: city === MAIN_CITY },
       scansToday: settings.scans_today_date === today ? settings.scans_today : 0,
       scans: rows.map((r) => ({
@@ -184,6 +185,7 @@ export const updateScreen = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const city = await requireStaff(data.pin);
+    if (data.theme && parseArchivedCharacters((await getSettings(city)).archived_worlds).includes(data.theme)) throw new Error("Restore this world before selecting it");
     if (data.theme && !THEME_IDS.includes(data.theme) && !(await getCustomWorldImage(data.theme, city))) throw new Error("Unknown world");
     const patch: { label?: string; show_samples?: boolean; theme?: string } = {};
     if (data.label) patch.label = data.label;
@@ -221,7 +223,7 @@ export const getCatalog = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
   const screen = await getScreen(data.screen);
   const [custom, worlds, settings] = await Promise.all([listCustomCharacters(screen.cityId), listCustomWorlds(screen.cityId), getSettings(screen.cityId)]);
-  return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds), archivedCharacters: parseArchivedCharacters(settings.archived_characters) };
+  return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds), archivedCharacters: parseArchivedCharacters(settings.archived_characters), archivedWorlds: parseArchivedCharacters(settings.archived_worlds) };
 });
 
 /** Staff catalogs never resolve through a public screen fallback or another library. */
@@ -233,7 +235,7 @@ export const getStaffCatalog = createServerFn({ method: "POST" })
     const screen = data.screen ? screens.find((s) => s.id === data.screen) : screens[0];
     if (!screen) throw new Error("Screen unavailable for this library");
     const [custom, worlds, settings] = await Promise.all([listCustomCharacters(city), listCustomWorlds(city), getSettings(city)]);
-    return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds), archivedCharacters: parseArchivedCharacters(settings.archived_characters) };
+    return { custom, worlds, theme: screen.theme, characterWorlds: parseCharacterWorlds(settings.character_worlds), archivedCharacters: parseArchivedCharacters(settings.archived_characters), archivedWorlds: parseArchivedCharacters(settings.archived_worlds) };
   });
 
 export const setSheetArchived = createServerFn({ method: "POST" })
@@ -244,6 +246,31 @@ export const setSheetArchived = createServerFn({ method: "POST" })
     const settings = await getSettings(city);
     const archived = updateArchivedCharacters(settings.archived_characters, data.characterId, data.archived);
     const { error } = await (await admin()).from("world_settings").update({ archived_characters: archived }).eq("city_id", city);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const setWorldArchived = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: z.string().min(1).max(64), archived: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const city = await requireStaff(data.pin);
+    if (!THEME_IDS.includes(data.id) && !(await getCustomWorldImage(data.id, city))) throw new Error("Unknown world");
+    const settings = await getSettings(city);
+    const archived = updateArchivedCharacters(settings.archived_worlds, data.id, data.archived);
+    const { error } = await (await admin()).from("world_settings").update({ archived_worlds: archived }).eq("city_id", city);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const setScreenArchived = createServerFn({ method: "POST" })
+  .inputValidator((d) => pinSchema.extend({ id: screenIdSchema, archived: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const city = await requireStaff(data.pin);
+    const screens = await listScreens(city, true);
+    const screen = screens.find((s) => s.id === data.id);
+    if (!screen) throw new Error("Unknown screen");
+    if (data.archived && !screen.archived && screens.filter((s) => !s.archived).length <= 1) throw new Error("Keep at least one active screen");
+    const { error } = await (await admin()).from("screens").update({ archived: data.archived }).eq("id", data.id).eq("city_id", city);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

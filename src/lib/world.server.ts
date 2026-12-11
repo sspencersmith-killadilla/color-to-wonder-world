@@ -88,19 +88,21 @@ export async function insertScan(city: string, characterId: string, firstName: s
   return { approved, id: row.id };
 }
 
-export async function listScreens(city = MAIN_CITY) {
-  const { data, error } = await supabaseAdmin.from("screens").select("id,label,theme,show_samples").eq("active", true).eq("city_id", city).order("created_at", { ascending: true });
+export async function listScreens(city = MAIN_CITY, includeArchived = false) {
+  let q = supabaseAdmin.from("screens").select("id,label,theme,show_samples,archived").eq("active", true).eq("city_id", city).order("created_at", { ascending: true });
+  if (!includeArchived) q = q.eq("archived", false);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
-  return data.map((r) => ({ id: r.id, label: r.label, theme: r.theme, showSamples: r.show_samples }));
+  return data.map((r) => ({ id: r.id, label: r.label, theme: r.theme, showSamples: r.show_samples, archived: r.archived }));
 }
 
-/** The requested screen (any city) with its city, falling back to the main screen when missing or removed. */
+/** Missing IDs mean main; explicit unavailable IDs never route to a different library. */
 export async function getScreen(id: string | undefined) {
-  const q = supabaseAdmin.from("screens").select("id,label,theme,show_samples,city_id").eq("active", true);
-  const { data, error } = await q.in("id", id && id !== "main" ? [id, "main"] : ["main"]);
+  const { data: row, error } = await supabaseAdmin.from("screens")
+    .select("id,label,theme,show_samples,city_id").eq("id", id || "main")
+    .eq("active", true).eq("archived", false).maybeSingle();
   if (error) throw new Error(error.message);
-  const row = data.find((r) => r.id === id) ?? data.find((r) => r.id === "main");
-  if (!row) return { id: "main", label: "Main screen", theme: "storybook", showSamples: true, cityId: MAIN_CITY };
+  if (!row) throw new Error("This screen is unavailable. Please ask library staff for an active screen.");
   return { id: row.id, label: row.label, theme: row.theme, showSamples: row.show_samples, cityId: row.city_id };
 }
 

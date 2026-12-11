@@ -28,3 +28,7 @@
 - [x] Remove cross-city staff visibility and management, and test isolation
 - [x] Add library-owned sheet archives and restoration, and verify the staff-to-sheets flow
 - [x] Update staff instructions and save changes
+
+- [ ] Add owner-only library management, waiting for owner access choice
+- [ ] Archive and restore world themes and screens within each library
+- [ ] Verify privacy and archive flows and update instructions

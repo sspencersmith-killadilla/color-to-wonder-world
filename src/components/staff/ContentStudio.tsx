@@ -12,7 +12,7 @@ import {
 } from "@/lib/characters/registry";
 import { sheetSvg } from "@/lib/characters/sheet";
 import { THEMES } from "@/lib/themes";
-import { addCustomCharacter, addCustomWorld, removeCustomCharacter, removeCustomWorld, setCharacterWorlds, setSheetArchived } from "@/lib/world.functions";
+import { addCustomCharacter, addCustomWorld, removeCustomCharacter, removeCustomWorld, setCharacterWorlds, setSheetArchived, setWorldArchived } from "@/lib/world.functions";
 import { allowedInWorld } from "@/lib/world-rules";
 import { CLASSIC_AREAS, worldAreasSchema, type WorldAreas } from "@/lib/world-areas";
 import { EditWorldAreas, WorldAreaEditor } from "./WorldAreaEditor";
@@ -71,7 +71,14 @@ async function fileToBackdrop(file: File): Promise<string> {
 
 export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { pin: string; screenId: string; theme: string; onTheme: (id: string) => void; screenLabel?: string | undefined }) {
   const qc = useQueryClient();
-  const { characters, worlds, characterWorlds, archivedCharacters } = useCatalog(screenId, pin);
+  const { characters, worlds, characterWorlds, archivedCharacters, archivedWorlds } = useCatalog(screenId, pin);
+  const [worldTab, setWorldTab] = useState<"active" | "archived">("active");
+  const archiveWorld = useServerFn(setWorldArchived);
+  const worldArchive = useMutation({
+    mutationFn: (v: { id: string; archived: boolean }) => archiveWorld({ data: { pin, ...v } }),
+    onSuccess: (_r, v) => { toast.success(v.archived ? "World archived." : "World restored."); void qc.invalidateQueries({ queryKey: ["catalog"] }); },
+    onError: () => toast.error("Couldn’t change this world."),
+  });
   const [sheetTab, setSheetTab] = useState<"active" | "archived">("active");
   const archiveSheet = useServerFn(setSheetArchived);
   const archive = useMutation({
@@ -167,12 +174,17 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">World theme{screenLabel ? ` — ${screenLabel}` : ""}</h2>
         <p className="mt-1 text-muted-foreground">Changes the scenery on the selected TV.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Archive worlds to hide them from the picker. TVs already using them keep their current scenery.</p>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="World status">
+          <Button className="min-h-12" variant={worldTab === "active" ? "default" : "outline"} aria-pressed={worldTab === "active"} onClick={() => setWorldTab("active")}>Active worlds</Button>
+          <Button className="min-h-12" variant={worldTab === "archived" ? "default" : "outline"} aria-pressed={worldTab === "archived"} onClick={() => setWorldTab("archived")}>Archived worlds</Button>
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {THEMES.map((t) => {
+          {THEMES.filter((t) => archivedWorlds.includes(t.id) === (worldTab === "archived")).map((t) => {
             const on = t.id === theme;
             return (
-              <button
-                key={t.id} type="button" aria-pressed={on} onClick={() => !on && onTheme(t.id)}
+              <div key={t.id} className="grid">
+              <button type="button" disabled={worldTab === "archived"} aria-pressed={on} onClick={() => !on && onTheme(t.id)}
                 className={`relative flex min-h-28 flex-col overflow-hidden rounded-2xl border-4 text-left transition-transform ${on ? "border-secondary scale-[1.02]" : "border-transparent hover:border-primary"}`}
               >
                 <span className="h-16 w-full" style={{ background: `linear-gradient(${t.c.space2}, ${t.c.skyTop} 35%, ${t.c.sky} 55%, ${t.c.grass} 56%, ${t.c.grass2} 72%, ${t.c.sea} 73%, ${t.c.seaDeep})` }} />
@@ -181,13 +193,15 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
                   {on && <Check className="ml-auto size-5 shrink-0 text-secondary" />}
                 </span>
               </button>
+              <Button variant="outline" className="min-h-12" disabled={worldArchive.isPending} aria-label={`${worldTab === "archived" ? "Restore" : "Archive"} world ${t.label}`} onClick={() => worldArchive.mutate({ id: t.id, archived: worldTab !== "archived" })}>{worldTab === "archived" ? <ArchiveRestore /> : <Archive />}{worldTab === "archived" ? "Restore" : "Archive"}</Button>
+              </div>
             );
           })}
-          {worlds.map((w) => {
+          {worlds.filter((w) => archivedWorlds.includes(w.id) === (worldTab === "archived")).map((w) => {
             const on = w.id === theme;
             return (
               <div key={w.id} className={`relative flex min-h-28 flex-col overflow-hidden rounded-2xl border-4 ${on ? "border-secondary" : "border-transparent hover:border-primary"}`}>
-                <button type="button" aria-pressed={on} onClick={() => !on && onTheme(w.id)} className="flex flex-1 flex-col text-left">
+                <button type="button" disabled={worldTab === "archived"} aria-pressed={on} onClick={() => !on && onTheme(w.id)} className="flex flex-1 flex-col text-left">
                   <span className="grid h-16 w-full place-items-center bg-primary/10 text-primary"><Mountain /></span>
                   <span className="flex items-center gap-2 bg-muted px-3 py-2 font-display text-lg">
                     <span className="min-w-0 truncate">{w.label}</span>
@@ -195,6 +209,7 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
                   </span>
                 </button>
                 <Button variant="outline" size="icon" className="absolute right-1 top-1 size-12 bg-card" aria-label={`Remove ${w.label}`} onClick={() => delWorld.mutate(w.id)}><Trash2 /></Button>
+                <Button variant="outline" className="min-h-12" disabled={worldArchive.isPending} aria-label={`${worldTab === "archived" ? "Restore" : "Archive"} world ${w.label}`} onClick={() => worldArchive.mutate({ id: w.id, archived: worldTab !== "archived" })}>{worldTab === "archived" ? <ArchiveRestore /> : <Archive />}{worldTab === "archived" ? "Restore" : "Archive"}</Button>
                 <Button variant="outline" className="min-h-12 rounded-none" onClick={() => setEditingWorld(w.id)}><SlidersHorizontal /> Edit areas</Button>
               </div>
             );

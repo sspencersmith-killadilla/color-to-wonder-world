@@ -98,8 +98,8 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
   const saveScreen = useServerFn(updateScreen);
   const [picked, setScreenId] = useState<string | null>(null);
   const q = useQuery({ queryKey: key, queryFn: () => fetchData({ data: { pin } }), refetchInterval: 30_000, retry: false });
-  const screenId = picked ?? q.data?.screens[0]?.id ?? "main";
-  const { characters, worlds } = useCatalog(picked ?? q.data?.screens[0]?.id, pin);
+  const screenId = q.data?.screens.some((s) => s.id === picked) ? picked! : q.data?.screens[0]?.id ?? "main";
+  const { characters, worlds } = useCatalog(q.data ? screenId : undefined, pin);
   const labelFor = (id: string) => characters.find((c) => c.id === id)?.label ?? "Character";
 
   useEffect(() => {
@@ -213,7 +213,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         </div>
         {live.length === 0 ? <p className="mt-3 text-muted-foreground">Only the sample characters are on the TV.</p> : (
           <div className="mt-4 grid gap-6">
-          {d.screens.filter((sc) => live.some((s) => s.screenId === sc.id)).concat(live.some((s) => !d.screens.some((sc) => sc.id === s.screenId)) ? [{ id: "__other", label: "Other screens", theme: "storybook", showSamples: false }] : []).map((sc) => (
+          {d.screens.filter((sc) => live.some((s) => s.screenId === sc.id)).concat(live.some((s) => !d.screens.some((sc) => sc.id === s.screenId)) ? [{ id: "__other", label: "Other screens", theme: "storybook", showSamples: false, archived: false }] : []).map((sc) => (
           <div key={sc.id}>
           {multi && <h3 className="mb-2 font-display text-xl">{sc.label} <span className="text-base text-muted-foreground">({live.filter((s) => sc.id === "__other" ? !d.screens.some((x) => x.id === s.screenId) : s.screenId === sc.id).length})</span></h3>}
           <ul className="grid gap-3">
@@ -260,7 +260,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         </div>
       </section>
 
-      <ScreensPanel pin={pin} screens={d.screens} selected={screen?.id ?? screenId} onSelect={(id) => setScreenId(id === "main" ? null : id)} worldLabel={worldLabel} counts={counts} />
+      <ScreensPanel pin={pin} screens={d.screens} archivedScreens={d.archivedScreens} selected={screen?.id ?? screenId} onSelect={(id) => setScreenId(id === "main" ? null : id)} worldLabel={worldLabel} counts={counts} />
 
       <ContentStudio pin={pin} screenId={screen?.id ?? screenId} theme={screen?.theme ?? "storybook"} screenLabel={multi ? screen?.label : undefined} onTheme={(theme) => screenTheme.mutate({ id: screen?.id ?? screenId, theme })} />
 

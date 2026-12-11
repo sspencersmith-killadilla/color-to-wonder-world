@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireStaff.mockImplementation(async (pin: string) => pin === "main-test" ? "main" : "frisco");
   mocks.listScreens.mockImplementation(async (city: string) => [{ id: city === "main" ? "main" : `${city}-main`, theme: "storybook" }]);
-  mocks.getSettings.mockResolvedValue({ character_worlds: {}, archived_characters: [] });
+  mocks.getSettings.mockResolvedValue({ character_worlds: {}, archived_characters: [], archived_worlds: [] });
   mocks.listCustomCharacters.mockResolvedValue([]); mocks.listCustomWorlds.mockResolvedValue([]);
   mocks.customCharacterExists.mockResolvedValue(false);
   mocks.from.mockReturnValue({ update: mocks.update });
@@ -70,5 +70,45 @@ describe("library coloring sheet archives", () => {
     expect(sheetsAvailable(catalog, ["fish"])).toEqual([{ id: "bird" }]);
     expect(catalog).toHaveLength(2);
     expect(sheetsAvailable(catalog, updateArchivedCharacters(["fish"], "fish", false))).toEqual(catalog);
+  });
+});
+
+
+describe("world and screen archives", () => {
+  it("archives a built-in world for the caller's library without changing screens", async () => {
+    await staffFunctions.setWorldArchived({ data: { pin: "frisco-test", id: "storybook", archived: true } });
+    expect(mocks.update).toHaveBeenCalledWith({ archived_worlds: ["storybook"] });
+    expect(mocks.eq).toHaveBeenCalledWith("city_id", "frisco");
+    expect(mocks.from).toHaveBeenCalledTimes(1);
+    expect(mocks.from).toHaveBeenCalledWith("world_settings");
+  });
+  it("restores a world without removing other archived worlds", async () => {
+    mocks.getSettings.mockResolvedValue({ archived_worlds: ["storybook", "ocean"] });
+    await staffFunctions.setWorldArchived({ data: { pin: "frisco-test", id: "storybook", archived: false } });
+    expect(mocks.update).toHaveBeenCalledWith({ archived_worlds: ["ocean"] });
+  });
+  it("keeps at least one active screen", async () => {
+    mocks.listScreens.mockResolvedValue([{ id: "frisco-main", archived: false }]);
+    await expect(staffFunctions.setScreenArchived({ data: { pin: "frisco-test", id: "frisco-main", archived: true } })).rejects.toThrow("Keep at least one active screen");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+  it("cannot archive another library's screen", async () => {
+    await expect(staffFunctions.setScreenArchived({ data: { pin: "frisco-test", id: "main", archived: true } })).rejects.toThrow("Unknown screen");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+  it("archives only the selected screen in the caller's city", async () => {
+    mocks.listScreens.mockResolvedValue([{ id: "frisco-main", archived: false }, { id: "frisco-room", archived: false }]);
+    mocks.eq.mockReturnValueOnce({ eq: mocks.eq });
+    await staffFunctions.setScreenArchived({ data: { pin: "frisco-test", id: "frisco-room", archived: true } });
+    expect(mocks.update).toHaveBeenCalledWith({ archived: true });
+    expect(mocks.eq).toHaveBeenCalledWith("id", "frisco-room");
+    expect(mocks.eq).toHaveBeenCalledWith("city_id", "frisco");
+  });
+  it("restores the same screen without overwriting its theme or samples", async () => {
+    mocks.listScreens.mockResolvedValue([{ id: "frisco-main", archived: false }, { id: "frisco-room", archived: true }]);
+    mocks.eq.mockReturnValueOnce({ eq: mocks.eq });
+    await staffFunctions.setScreenArchived({ data: { pin: "frisco-test", id: "frisco-room", archived: false } });
+    expect(mocks.update).toHaveBeenCalledWith({ archived: false });
+    expect(mocks.eq).toHaveBeenCalledWith("id", "frisco-room");
   });
 });
