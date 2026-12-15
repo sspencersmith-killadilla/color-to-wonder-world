@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Camera, ImageUp, RotateCw, ArrowLeft, ArrowRight, Rocket, RefreshCw } from "lucide-react";
 import { PageShell } from "@/components/site/PageShell";
@@ -9,7 +9,7 @@ import { CornerCropper } from "@/components/scan/CornerCropper";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { demoSvg } from "@/lib/characters/registry";
+import { demoSvg, type CharacterDef } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { FRAME, FRAME_INSET, frameSvg } from "@/lib/characters/sheet";
 import { insetCrop, makeCutout, normalizeLighting, warpQuad, type Pt, type Px } from "@/lib/image-processing";
@@ -41,6 +41,8 @@ const MATCH_W = 280;
 const MATCH_H = Math.round((MATCH_W * FRAME.h) / FRAME.w);
 const DEFAULT_CORNERS: Pt[] = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
 const RESET_SECONDS = 20;
+const PREVIEW_DELAY_MS = 60;
+const MATCH_DELAY_MS = 250;
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -83,6 +85,26 @@ function BigStep({ n, label, active }: { n: number; label: string; active: boole
   );
 }
 
+// Memoized so tapping one character redraws only the two tiles whose selection changed.
+// Staff-uploaded art is a plain image: the browser decodes it once instead of re-parsing
+// a large inline picture on every tap.
+const CharacterTile = memo(function CharacterTile({ def, selected, onPick }: { def: CharacterDef; selected: boolean; onPick: (id: string) => void }) {
+  const art = useMemo(() => (def.artUrl ? null : { __html: demoSvg(def, 0, 80) }), [def]);
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={() => onPick(def.id)}
+      className={`flex min-h-36 flex-col items-center justify-center gap-1 rounded-2xl border-4 p-2 transition-[border-color,background-color,scale] ${selected ? "scale-[1.03] border-secondary bg-secondary/10" : "border-border bg-muted hover:border-primary"}`}
+    >
+      {art
+        ? <span className="size-20" dangerouslySetInnerHTML={art} />
+        : <img src={def.artUrl} alt="" width={80} height={80} decoding="async" className="size-20 object-contain" />}
+      <span className="font-display text-base font-semibold">{def.label}</span>
+    </button>
+  );
+});
+
 function ScanPage() {
   const [step, setStep] = useState<Step>(1);
   const [characterId, setCharacterId] = useState<string | null>(null);
@@ -113,6 +135,8 @@ function ScanPage() {
     if (character && characters.some((c) => c.id === character)) setCharacterId(character);
   }, [character, characters, catalogQuery.isSuccess]);
   const def = characterId ? characters.find((c) => c.id === characterId) : undefined;
+  // Read the photo's pixels once per photo, not on every dot or slider movement.
+  const sourcePx = useMemo(() => (source ? toPx(source) : null), [source]);
   const nameCheck = checkName(name);
 
   const reset = useCallback(() => {
@@ -144,10 +168,12 @@ function ScanPage() {
 
   // live preview of the clean-up whenever the crop or sliders change
   useEffect(() => {
-    if (step !== 2 || !source) return;
-    const id = requestAnimationFrame(() => {
+    if (step !== 2 || !source || !sourcePx) return;
+    // Runs after the touch has been painted, once movement pauses, so the heavy
+    // clean-up never delays the screen's response to a tap or drag.
+    const id = setTimeout(() => {
       const quad = corners.map((p) => ({ x: p.x * source.width, y: p.y * source.height }));
-      straight.current = warpQuad(toPx(source), quad, OUT_W, OUT_H);
+      straight.current = warpQuad(sourcePx, quad, OUT_W, OUT_H);
       const cut = makeCutout(straight.current, FRAME_INSET, cleanup, vibrancy);
       const c = document.createElement("canvas");
       if (cut) {
@@ -161,21 +187,21 @@ function ScanPage() {
         const g = pv.getContext("2d")!; g.clearRect(0, 0, 360, 360);
         if (cut) { const k = Math.min(330 / c.width, 330 / c.height); g.drawImage(c, (360 - c.width * k) / 2, (360 - c.height * k) / 2, c.width * k, c.height * k); }
       }
-    });
-    return () => cancelAnimationFrame(id);
-  }, [step, source, corners, cleanup, vibrancy]);
+    }, PREVIEW_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [step, source, sourcePx, corners, cleanup, vibrancy]);
 
   // Compare the actual straightened photo with the selected sheet on this device.
   // No camera photo or reference image is sent to the server.
   useEffect(() => {
-    if (step !== 2 || !source || !def || !catalogQuery.isSuccess) return;
+    if (step !== 2 || !source || !sourcePx || !def || !catalogQuery.isSuccess) return;
     let cancelled = false;
     setOutline(null);
-    const id = requestAnimationFrame(() => {
+    const id = setTimeout(() => {
       void (async () => {
         try {
           const quad = corners.map((p) => ({ x: p.x * source.width, y: p.y * source.height }));
-          const photo = warpQuad(toPx(source), quad, MATCH_W, MATCH_H);
+          const photo = warpQuad(sourcePx, quad, MATCH_W, MATCH_H);
           const references: { id: string; pixels: Px }[] = [];
           for (const candidate of allCharacters) {
             if (cancelled) return;
@@ -196,9 +222,9 @@ function ScanPage() {
           if (!cancelled) setOutline({ score: 0, matched: false });
         }
       })();
-    });
-    return () => { cancelled = true; cancelAnimationFrame(id); };
-  }, [step, source, corners, def, allCharacters, catalogQuery.isSuccess]);
+    }, MATCH_DELAY_MS);
+    return () => { cancelled = true; clearTimeout(id); };
+  }, [step, source, sourcePx, corners, def, allCharacters, catalogQuery.isSuccess]);
 
   const launch = async () => {
     if (!cutout.current || !def || !nameCheck.ok || !outline) return;
@@ -229,18 +255,7 @@ function ScanPage() {
         <section className="rounded-[2rem] bg-card p-6 shadow-pop sm:p-8">
           <h1 className="text-3xl font-bold sm:text-4xl">Which character did you color?</h1>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {characters.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={characterId === c.id}
-                onClick={() => setCharacterId(c.id)}
-                className={`flex min-h-36 flex-col items-center justify-center gap-1 rounded-2xl border-4 p-2 transition-all ${characterId === c.id ? "scale-[1.03] border-secondary bg-secondary/10" : "border-border bg-muted hover:border-primary"}`}
-              >
-                <span className="size-20" dangerouslySetInnerHTML={{ __html: demoSvg(c, 0, 80) }} />
-                <span className="font-display text-base font-semibold">{c.label}</span>
-              </button>
-            ))}
+            {characters.map((c) => <CharacterTile key={c.id} def={c} selected={characterId === c.id} onPick={setCharacterId} />)}
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
             <label className={`flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-secondary px-6 font-display text-2xl font-semibold text-secondary-foreground shadow-pop ${!def ? "pointer-events-none opacity-40" : ""}`}>
