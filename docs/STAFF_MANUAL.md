@@ -189,6 +189,8 @@ The area you choose decides where it lives on the TV. A grounds character given 
 
 Each character can be limited to certain worlds. If none are chosen, it appears in all worlds. This controls the TV, the scanner, and the sheets page together. Characters are also hidden automatically from worlds whose area for them is switched off.
 
+Archived coloring sheets and worlds are hidden from this settings list. Archived uploaded worlds also hide **Edit areas**. Restoring a sheet or world brings its settings back unchanged; editing an active world's assignments does not erase assignments to archived worlds.
+
 ### Archive and restore coloring sheets
 
 In **Settings & worlds**, scroll to **Coloring sheets** below the add-sheet form. **Active sheets** lists both built-in and uploaded sheets for your library.

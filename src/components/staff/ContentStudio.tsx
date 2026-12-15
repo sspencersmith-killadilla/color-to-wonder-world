@@ -94,13 +94,15 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
   const removeWorld = useServerFn(removeCustomWorld);
   const setWorlds = useServerFn(setCharacterWorlds);
   const allWorlds = [...THEMES.map((t) => ({ id: t.id, label: t.label, emoji: t.emoji })), ...worlds.map((w) => ({ id: w.id, label: w.label, emoji: "🖼️" }))];
+  const activeWorlds = allWorlds.filter((w) => !archivedWorlds.includes(w.id));
+  const activeCharacters = characters.filter((c) => !archivedCharacters.includes(c.id));
   const [wLabel, setWLabel] = useState("");
   const [wBase, setWBase] = useState("storybook");
   const [wImage, setWImage] = useState<string | null>(null);
   const [wKey, setWKey] = useState(0);
   const [wAreas, setWAreas] = useState<WorldAreas>(structuredClone(CLASSIC_AREAS));
   const [editingWorld, setEditingWorld] = useState<string | null>(null);
-  const editedWorld = worlds.find((w) => w.id === editingWorld);
+  const editedWorld = worlds.find((w) => w.id === editingWorld && !archivedWorlds.includes(w.id));
   const createWorld = useMutation({
     mutationFn: () => addWorld({ data: { pin, label: wLabel.trim(), baseTheme: wBase, imageData: wImage ?? "", areas: wAreas } }),
     onSuccess: () => { toast.success("World added. Tap it above to show it on the TV."); setWLabel(""); setWImage(null); setWKey((k) => k + 1); void qc.invalidateQueries({ queryKey: ["catalog"] }); },
@@ -213,7 +215,7 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
                 </button>
                 <Button variant="outline" size="icon" className="absolute right-1 top-1 size-12 bg-card" aria-label={`Remove ${w.label}`} onClick={() => delWorld.mutate(w.id)}><Trash2 /></Button>
                 <Button variant="outline" className="min-h-12" disabled={worldArchive.isPending} aria-label={`${worldTab === "archived" ? "Restore" : "Archive"} world ${w.label}`} onClick={() => worldArchive.mutate({ id: w.id, archived: worldTab !== "archived" })}>{worldTab === "archived" ? <ArchiveRestore /> : <Archive />}{worldTab === "archived" ? "Restore" : "Archive"}</Button>
-                <Button variant="outline" className="min-h-12 rounded-none" onClick={() => setEditingWorld(w.id)}><SlidersHorizontal /> Edit areas</Button>
+                {worldTab === "active" && <Button variant="outline" className="min-h-12 rounded-none" onClick={() => setEditingWorld(w.id)}><SlidersHorizontal /> Edit areas</Button>}
               </div>
             );
           })}
@@ -259,12 +261,13 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
       <section className="rounded-[2rem] bg-card p-6 shadow-pop">
         <h2 className="text-2xl font-bold">Which characters appear in each world</h2>
         <p className="mt-1 text-muted-foreground">Turn a world off for a character to hide it from the TV, the scanner and the coloring sheets while that world is showing.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Archived sheets and worlds are hidden here. Restore them to bring back their saved settings.</p>
         <div className="mt-4 grid gap-3">
-          {characters.map((c) => (
+          {activeCharacters.map((c) => (
             <div key={c.id} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
               <p className="truncate font-display text-lg">{c.emoji} {c.label}</p>
               <div className="flex flex-wrap gap-2">
-                {allWorlds.map((w) => {
+                {activeWorlds.map((w) => {
                   const on = allowedInWorld(characterWorlds, c.id, w.id);
                   return (
                     <Button key={w.id} type="button" size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} className="min-h-12"
