@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   requireStaff: vi.fn(), listScreens: vi.fn(), getSettings: vi.fn(),
   listCustomCharacters: vi.fn(), listCustomWorlds: vi.fn(), customCharacterExists: vi.fn(),
-  update: vi.fn(), eq: vi.fn(), from: vi.fn(),
+  update: vi.fn(), eq: vi.fn(), from: vi.fn(), insert: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ inputValidator: (parse: (d: unknown) => unknown) => ({
@@ -22,7 +22,8 @@ beforeEach(() => {
   mocks.getSettings.mockResolvedValue({ character_worlds: {}, archived_characters: [], archived_worlds: [] });
   mocks.listCustomCharacters.mockResolvedValue([]); mocks.listCustomWorlds.mockResolvedValue([]);
   mocks.customCharacterExists.mockResolvedValue(false);
-  mocks.from.mockReturnValue({ update: mocks.update });
+  mocks.from.mockReturnValue({ update: mocks.update, insert: mocks.insert });
+  mocks.insert.mockResolvedValue({ error: null });
   mocks.update.mockReturnValue({ eq: mocks.eq }); mocks.eq.mockResolvedValue({ error: null });
 });
 
@@ -45,6 +46,36 @@ describe("library staff privacy", () => {
     expect("getCities" in staffFunctions).toBe(false);
     expect("changeCityPin" in staffFunctions).toBe(false);
     expect("deleteCity" in staffFunctions).toBe(false);
+  });
+});
+
+describe("new character world choices", () => {
+  const input = { pin: "frisco-test", label: "Test Turtle", zone: "ocean", motion: "swim", size: 0.12, artData: "data:image/png;base64,AAAA", worlds: ["ocean-reef"] };
+  it("requires at least one world before creating a character", async () => {
+    expect(() => staffFunctions.addCustomCharacter({ data: { ...input, worlds: [] } })).toThrow();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+  it("refuses archived worlds and another library's custom world", async () => {
+    mocks.getSettings.mockResolvedValue({ character_worlds: {}, archived_worlds: ["ocean-reef"] });
+    await expect(staffFunctions.addCustomCharacter({ data: input })).rejects.toThrow("Choose active worlds");
+    await expect(staffFunctions.addCustomCharacter({ data: { ...input, worlds: ["w-other-library"] } })).rejects.toThrow("Choose active worlds");
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+  it("saves only selected worlds and retains existing assignments before activation", async () => {
+    mocks.getSettings.mockResolvedValue({ character_worlds: { fish: ["storybook"] }, archived_worlds: [] });
+    mocks.listCustomWorlds.mockResolvedValue([{ id: "w-frisco-reef" }]);
+    mocks.eq.mockResolvedValueOnce({ error: null }).mockReturnValueOnce({ eq: mocks.eq });
+    const result = await staffFunctions.addCustomCharacter({ data: { ...input, worlds: ["ocean-reef", "w-frisco-reef", "ocean-reef"] } });
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ id: result.id, city_id: "frisco", active: false }));
+    expect(mocks.update).toHaveBeenNthCalledWith(1, { character_worlds: { fish: ["storybook"], [result.id]: ["ocean-reef", "w-frisco-reef"] } });
+    expect(mocks.update).toHaveBeenNthCalledWith(2, { active: true });
+    expect(mocks.eq).toHaveBeenCalledWith("city_id", "frisco");
+  });
+  it("never activates a character if saving its world choices fails", async () => {
+    mocks.eq.mockResolvedValueOnce({ error: { message: "Save failed" } });
+    await expect(staffFunctions.addCustomCharacter({ data: input })).rejects.toThrow("Save failed");
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.update).not.toHaveBeenCalledWith({ active: true });
   });
 });
 

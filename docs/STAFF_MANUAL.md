@@ -180,7 +180,8 @@ Built-in characters: Tropical Fish (ocean), Rocket Ship and Ringed Planet (space
 
 1. Prepare black line art on a white background: thick, closed outlines, no shading or gray fills.
 2. In the content studio, add a character: give it a name, choose **where it lives** (area), **how it moves**, and its size on the TV, then upload the PNG, JPG or SVG.
-3. The art is trimmed and sized automatically to match the built-in sheets.
+3. Choose at least one world under **Which worlds can this character appear in?**, then tap **Add sheet**. Only active worlds are offered. The choices are saved with the new character; you can change them later in **Which characters appear in each world**. Its area must also be enabled in the selected world.
+   The art is trimmed and sized automatically to match the built-in sheets.
 4. Print one, color it, and scan it to check the match before using it with families.
 
 The area you choose decides where it lives on the TV. A grounds character given a flying movement hovers near the ground — it won't fly up into the sky.

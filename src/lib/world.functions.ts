@@ -351,16 +351,27 @@ export const addCustomCharacter = createServerFn({ method: "POST" })
       motion: z.enum(MOTION_IDS as [string, ...string[]]),
       size: z.number().min(0.06).max(0.2),
       artData: z.string().max(MAX_ART_CHARS).regex(ART_DATA_URL),
+      worlds: z.array(z.string().refine((v) => THEME_IDS.includes(v) || CUSTOM_WORLD_ID.test(v))).min(1).max(60),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     const city = await requireStaff(data.pin);
+    const [settings, customWorlds] = await Promise.all([getSettings(city), listCustomWorlds(city)]);
+    const archived = parseArchivedCharacters(settings.archived_worlds);
+    const worlds = [...new Set(data.worlds)];
+    if (worlds.some((id) => archived.includes(id) || (!THEME_IDS.includes(id) && !customWorlds.some((w) => w.id === id)))) throw new Error("Choose active worlds from your library");
     const slug = data.label.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "character";
     const id = `c-${slug}-${crypto.randomUUID().slice(0, 6)}`;
     const { error } = await (await admin()).from("custom_characters").insert({
-      id, label: data.label, zone: data.zone, motion: data.motion, size: data.size, art_data: data.artData, city_id: city,
+      id, label: data.label, zone: data.zone, motion: data.motion, size: data.size, art_data: data.artData, city_id: city, active: false,
     });
     if (error) throw new Error(error.message);
+    const map = parseCharacterWorlds(settings.character_worlds);
+    map[id] = worlds;
+    const saved = await (await admin()).from("world_settings").update({ character_worlds: map }).eq("city_id", city);
+    if (saved.error) throw new Error(saved.error.message);
+    const activated = await (await admin()).from("custom_characters").update({ active: true }).eq("id", id).eq("city_id", city);
+    if (activated.error) throw new Error(activated.error.message);
     return { id };
   });
 

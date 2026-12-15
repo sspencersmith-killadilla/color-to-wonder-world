@@ -143,15 +143,17 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
   const [size, setSize] = useState(12);
   const [art, setArt] = useState<string | null>(null);
   const [fileKey, setFileKey] = useState(0);
+  const [newCharacterWorlds, setNewCharacterWorlds] = useState<string[]>([]);
+  const chosenWorlds = newCharacterWorlds.filter((id) => activeWorlds.some((w) => w.id === id));
 
   const labelOk = /^[A-Za-z][A-Za-z ']{1,27}$/.test(label.trim());
   const preview = art ? customToDef({ id: "c-preview", label: label.trim() || "New character", zone, motion, size: size / 100, artData: art }) : null;
 
   const create = useMutation({
-    mutationFn: () => add({ data: { pin, label: label.trim(), zone, motion, size: size / 100, artData: art ?? "" } }),
+    mutationFn: () => add({ data: { pin, label: label.trim(), zone, motion, size: size / 100, artData: art ?? "", worlds: chosenWorlds } }),
     onSuccess: () => {
       toast.success("Added! It's on the Coloring Sheets page and in the scanner now.");
-      setLabel(""); setArt(null); setFileKey((k) => k + 1);
+      setLabel(""); setArt(null); setFileKey((k) => k + 1); setNewCharacterWorlds([]);
       void qc.invalidateQueries({ queryKey: ["catalog"] });
     },
     onError: () => toast.error("Couldn't add that sheet. Please try again."),
@@ -319,7 +321,18 @@ export function ContentStudio({ pin, screenId, theme, onTheme, screenLabel }: { 
               <span className="font-display text-lg">Size on the TV</span>
               <Slider min={6} max={20} step={1} value={[size]} onValueChange={(v) => setSize(v[0] ?? 12)} aria-label="Size on the TV" />
             </label>
-            <Button size="lg" className="min-h-14 text-lg" disabled={!art || !labelOk || create.isPending} onClick={() => create.mutate()}>
+            <fieldset className="grid gap-2" disabled={create.isPending}>
+              <legend className="font-display text-lg">Which worlds can this character appear in?</legend>
+              <p className="text-sm text-muted-foreground">Choose at least one active world. You can change these choices later. Its area must also be enabled in that world.</p>
+              <div className="flex flex-wrap gap-2">
+                {activeWorlds.map((w) => <label key={w.id} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-border px-3">
+                  <input type="checkbox" checked={chosenWorlds.includes(w.id)} onChange={(e) => setNewCharacterWorlds((ids) => e.target.checked ? [...ids, w.id] : ids.filter((id) => id !== w.id))} />
+                  {w.label}
+                </label>)}
+              </div>
+              {activeWorlds.length === 0 && <p className="text-sm text-muted-foreground">Restore or add a world before adding a character.</p>}
+            </fieldset>
+            <Button size="lg" className="min-h-14 text-lg" disabled={!art || !labelOk || chosenWorlds.length === 0 || create.isPending} onClick={() => create.mutate()}>
               {create.isPending ? "Adding…" : "Add sheet"}
             </Button>
           </div>
