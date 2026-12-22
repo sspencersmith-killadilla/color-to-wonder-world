@@ -226,7 +226,7 @@ function ScanPage() {
           // An ordinary camera photo can overlap enough lines to pass the score, so also
           // ask whether this looks like the printed sheet at all.
           const checked = { ...result, paper: paperShare(inner), corners: cornerMarks(normalizeLighting(wide)) };
-          if (!cancelled) setOutline({ ...checked, matched: result.matched && !sheetDoubt(checked) });
+          if (!cancelled) setOutline({ ...checked, matched: result.matched && !sheetDoubt(checked, result.score) });
         } catch {
           // If a reference cannot be rasterized, fail safe to staff review.
           if (!cancelled) setOutline({ score: 0, matched: false });

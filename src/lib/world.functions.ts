@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ART_DATA_URL, CHARACTERS, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
-import { NOT_A_SHEET_REASON, crossCharacterMismatch, sheetDoubt } from "./outline-match";
+import { crossCharacterMismatch, notASheetReason, sheetDoubt } from "./outline-match";
 import { THEME_IDS } from "./themes";
 import { checkName } from "./name-filter";
 import { worldAreasSchema } from "./world-areas";
@@ -57,7 +57,7 @@ export const submitScan = createServerFn({ method: "POST" })
         reviewReason = "Another character scored higher; check the selected sheet.";
       }
     }
-    if (!reviewReason && data.outlineScore !== undefined && data.sheetCheck && sheetDoubt(data.sheetCheck)) reviewReason = NOT_A_SHEET_REASON;
+    if (!reviewReason && data.outlineScore !== undefined && data.sheetCheck && sheetDoubt(data.sheetCheck, data.outlineScore)) reviewReason = notASheetReason(data.sheetCheck);
     return insertScan(screen.cityId, data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason);
   });
 

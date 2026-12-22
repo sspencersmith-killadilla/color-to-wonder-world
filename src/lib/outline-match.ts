@@ -20,8 +20,14 @@ export interface OutlineMatch {
 
 export interface SheetEvidence { standout?: number | undefined; paper?: number | undefined; corners?: number | undefined }
 
-/** Below this, the selected sheet does not stand out from the rest of the catalog. */
+/** Below this, a borderline score does not stand out from the rest of the catalog. */
 export const SHEET_STANDOUT_MIN = 0.12;
+/** A clear outline match only has to do slightly better than the typical other sheet. */
+export const SHEET_STANDOUT_MIN_CLEAR = 0.02;
+/** Up to this score the full lead is required; ordinary photos and doodles score here. */
+export const SHEET_BORDERLINE_SCORE = 0.35;
+/** From this score the printed outline is clearly present; photos do not reach it. */
+export const SHEET_CLEAR_SCORE = 0.55;
 /** A sheet whose printed corner brackets are visible needs less of a lead. */
 export const SHEET_STANDOUT_MIN_WITH_CORNERS = 0.05;
 export const SHEET_CORNERS_MIN = 3;
@@ -30,15 +36,39 @@ export const SHEET_PAPER_MIN = 0.12;
 export const NOT_A_SHEET_REASON = "This may be a photo of something else, not the coloring sheet.";
 
 /**
+ * Lead over the typical other sheet that a given outline score still has to show.
+ * Tiered: the better the printed outline lines up, the less extra proof is asked,
+ * because ordinary photos and freehand drawings only reach the borderline scores.
+ */
+export function standoutNeeded(score: number | null | undefined, corners = 0): number {
+  const s = score ?? 0;
+  const t = Math.min(1, Math.max(0, (s - SHEET_BORDERLINE_SCORE) / (SHEET_CLEAR_SCORE - SHEET_BORDERLINE_SCORE)));
+  const need = SHEET_STANDOUT_MIN + (SHEET_STANDOUT_MIN_CLEAR - SHEET_STANDOUT_MIN) * t;
+  const capped = corners >= SHEET_CORNERS_MIN ? Math.min(need, SHEET_STANDOUT_MIN_WITH_CORNERS) : need;
+  return Math.round(capped * 1000) / 1000;
+}
+
+/**
  * True when a photo that passes the outline score still does not look like the
  * printed sheet: no blank paper, or its dark texture overlaps every sheet in the
- * catalog about equally (as ordinary camera photos do) without the corner brackets.
+ * catalog about equally (as ordinary camera photos do). `score` is the selected
+ * sheet's outline score; without it the strictest (borderline) rule applies.
  */
-export function sheetDoubt(e: SheetEvidence): boolean {
+export function sheetDoubt(e: SheetEvidence, score?: number | null): boolean {
   if (e.paper !== undefined && e.paper < SHEET_PAPER_MIN) return true;
-  const marked = (e.corners ?? 0) >= SHEET_CORNERS_MIN;
-  if (e.standout === undefined) return !marked;
-  return e.standout < (marked ? SHEET_STANDOUT_MIN_WITH_CORNERS : SHEET_STANDOUT_MIN);
+  if (e.standout === undefined) return (e.corners ?? 0) < SHEET_CORNERS_MIN && (score ?? 0) < SHEET_CLEAR_SCORE;
+  return e.standout < standoutNeeded(score, e.corners ?? 0);
+}
+
+/** The held-for-review note, with the measurements that caused it, for staff. */
+export function notASheetReason(e: SheetEvidence): string {
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const parts = [
+    e.standout === undefined ? "" : `lead over other sheets ${pct(e.standout)}`,
+    e.paper === undefined ? "" : `blank paper ${pct(e.paper)}`,
+    e.corners === undefined ? "" : `corner marks ${e.corners} of 4`,
+  ].filter(Boolean);
+  return parts.length ? `${NOT_A_SHEET_REASON} (${parts.join(", ")})` : NOT_A_SHEET_REASON;
 }
 
 export function outlineNeedsReview(score: number | null | undefined): boolean {

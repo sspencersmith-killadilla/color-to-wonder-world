@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OUTLINE_MATCH_THRESHOLD, cornerMarks, crossCharacterMismatch, outlineNeedsReview, paperShare, scoreCatalog, scoreOutline, sheetDoubt, shouldAutoApprove } from "@/lib/outline-match";
+import { OUTLINE_MATCH_THRESHOLD, cornerMarks, crossCharacterMismatch, outlineNeedsReview, paperShare, scoreCatalog, scoreOutline, sheetDoubt, shouldAutoApprove, standoutNeeded, notASheetReason } from "@/lib/outline-match";
 import type { Px } from "@/lib/image-processing";
 
 function page(draw: (ink: (x: number, y: number, rgb?: [number, number, number]) => void) => void): Px {
@@ -188,6 +188,28 @@ describe("ordinary photos are not coloring sheets", () => {
   it("holds a picture with almost no blank paper", () => {
     expect(sheetDoubt({ standout: 0.4, paper: 0.11, corners: 4 })).toBe(true);
     expect(sheetDoubt({ standout: 0.4, paper: 0.12, corners: 4 })).toBe(false);
+  });
+  it("asks a borderline score (photos and doodles reach these) for the full 12-point lead", () => {
+    expect(standoutNeeded(0.25)).toBe(0.12);
+    expect(standoutNeeded(0.35)).toBe(0.12);
+    expect(sheetDoubt({ standout: 0.11, paper: 0.5, corners: 0 }, 0.35)).toBe(true);
+  });
+  it("lets a 52% outline match through with a small lead and no corner brackets", () => {
+    expect(sheetDoubt({ standout: 0.04, paper: 0.5, corners: 0 }, 0.52)).toBe(false);
+    expect(sheetDoubt({ standout: 0.04, paper: 0.5, corners: 0 }, 0.4)).toBe(true);
+  });
+  it("needs only a 2-point lead once the outline clearly matches (55% and up)", () => {
+    expect(standoutNeeded(0.55)).toBe(0.02);
+    expect(standoutNeeded(0.9)).toBe(0.02);
+    expect(sheetDoubt({ standout: 0.02, paper: 0.5, corners: 0 }, 0.575)).toBe(false);
+    expect(sheetDoubt({ standout: 0.01, paper: 0.5, corners: 0 }, 0.575)).toBe(true);
+  });
+  it("still holds a clear match that has almost no blank paper", () => {
+    expect(sheetDoubt({ standout: 0.4, paper: 0.11, corners: 4 }, 0.8)).toBe(true);
+  });
+  it("tells staff which measurements held the picture", () => {
+    expect(notASheetReason({ standout: 0.03, paper: 0.4, corners: 2 }))
+      .toBe("This may be a photo of something else, not the coloring sheet. (lead over other sheets 3%, blank paper 40%, corner marks 2 of 4)");
   });
   it("relies on the corner brackets when the catalog is too small to compare", () => {
     expect(scoreCatalog(rectangle(), "box", shapes().slice(0, 2)).standout).toBeUndefined();
