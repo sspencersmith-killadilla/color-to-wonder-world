@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OUTLINE_MATCH_THRESHOLD, crossCharacterMismatch, outlineNeedsReview, scoreCatalog, scoreOutline, shouldAutoApprove } from "@/lib/outline-match";
+import { OUTLINE_MATCH_THRESHOLD, cornerMarks, crossCharacterMismatch, outlineNeedsReview, paperShare, scoreCatalog, scoreOutline, sheetDoubt, shouldAutoApprove } from "@/lib/outline-match";
 import type { Px } from "@/lib/image-processing";
 
 function page(draw: (ink: (x: number, y: number, rgb?: [number, number, number]) => void) => void): Px {
@@ -150,5 +150,68 @@ describe("strict outline matching", () => {
       }
     });
     expect(scoreOutline(bent, rectangle()).matched).toBe(true);
+  });
+});
+
+describe("ordinary photos are not coloring sheets", () => {
+  const shapes = (): { id: string; pixels: Px }[] => [
+    { id: "box", pixels: rectangle() },
+    { id: "cross", pixels: page((ink) => { for (let k = 10; k < 70; k++) { ink(k, k); ink(k, 79 - k); } }) },
+    { id: "bars", pixels: page((ink) => { for (let k = 10; k < 70; k++) { ink(k, 25); ink(k, 40); ink(k, 55); } }) },
+    { id: "posts", pixels: page((ink) => { for (let k = 10; k < 70; k++) { ink(25, k); ink(40, k); ink(55, k); } }) },
+    { id: "steps", pixels: page((ink) => { for (let k = 10; k < 70; k++) { ink(k, 10 + Math.floor(k / 10) * 8); ink(10 + Math.floor(k / 10) * 8, k); } }) },
+  ];
+  const texture = () => page((ink) => {
+    for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) if ((x * 7 + y * 13) % 11 < 3) ink(x, y);
+  });
+
+  it("a real sheet stands out from the other sheets in the catalog", () => {
+    const result = scoreCatalog(rectangle(), "box", shapes());
+    expect(result.standout).toBeGreaterThan(0.5);
+    expect(sheetDoubt({ standout: result.standout, paper: 0.8, corners: 4 })).toBe(false);
+  });
+  it("photo texture overlaps every sheet about equally, so it is held", () => {
+    const result = scoreCatalog(texture(), "box", shapes());
+    expect(result.score).toBeGreaterThanOrEqual(OUTLINE_MATCH_THRESHOLD);
+    expect(result.standout).toBeLessThan(0.12);
+    expect(sheetDoubt({ standout: result.standout, paper: 0.5, corners: 0 })).toBe(true);
+  });
+  it("holds a 11-point lead without corner brackets and passes a 12-point lead", () => {
+    expect(sheetDoubt({ standout: 0.11, paper: 0.5, corners: 0 })).toBe(true);
+    expect(sheetDoubt({ standout: 0.12, paper: 0.5, corners: 0 })).toBe(false);
+  });
+  it("accepts a heavily scribbled sheet with a small lead when three corner brackets show", () => {
+    expect(sheetDoubt({ standout: 0.05, paper: 0.4, corners: 3 })).toBe(false);
+    expect(sheetDoubt({ standout: 0.05, paper: 0.4, corners: 2 })).toBe(true);
+    expect(sheetDoubt({ standout: 0.04, paper: 0.4, corners: 4 })).toBe(true);
+  });
+  it("holds a picture with almost no blank paper", () => {
+    expect(sheetDoubt({ standout: 0.4, paper: 0.11, corners: 4 })).toBe(true);
+    expect(sheetDoubt({ standout: 0.4, paper: 0.12, corners: 4 })).toBe(false);
+  });
+  it("relies on the corner brackets when the catalog is too small to compare", () => {
+    expect(scoreCatalog(rectangle(), "box", shapes().slice(0, 2)).standout).toBeUndefined();
+    expect(sheetDoubt({ paper: 0.8, corners: 4 })).toBe(false);
+    expect(sheetDoubt({ paper: 0.8, corners: 1 })).toBe(true);
+  });
+  it("measures blank paper on a sheet and little of it on a full-colour picture", () => {
+    expect(paperShare(rectangle())).toBeGreaterThan(0.9);
+    const picture = page((ink) => {
+      for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) {
+        if (x < 4 && y < 40) continue; // a small bright highlight
+        ink(x, y, [(x * 3) % 256, 90 + (y % 60), 200 - x * 2]);
+      }
+    });
+    expect(paperShare(picture)).toBeLessThan(0.12);
+  });
+  it("counts the four printed corner brackets and none on a plain picture", () => {
+    const sheet = page((ink) => {
+      for (const [cx, cy, dx, dy] of [[5, 5, 1, 1], [74, 5, -1, 1], [74, 74, -1, -1], [5, 74, 1, -1]] as const) {
+        for (let k = 0; k < 12; k++) for (let t = 0; t < 3; t++) { ink(cx + dx * k, cy + dy * t); ink(cx + dx * t, cy + dy * k); }
+      }
+    });
+    expect(cornerMarks(sheet)).toBe(4);
+    expect(cornerMarks(rectangle())).toBe(0);
+    expect(cornerMarks(texture())).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ART_DATA_URL, CHARACTERS, CHARACTER_IDS, MOTION_IDS, ZONE_IDS } from "./characters/registry";
-import { crossCharacterMismatch } from "./outline-match";
+import { NOT_A_SHEET_REASON, crossCharacterMismatch, sheetDoubt } from "./outline-match";
 import { THEME_IDS } from "./themes";
 import { checkName } from "./name-filter";
 import { worldAreasSchema } from "./world-areas";
@@ -28,6 +28,12 @@ export const submitScan = createServerFn({ method: "POST" })
       outlineScore: z.number().min(0).max(1).optional(),
       bestCharacterId: z.string().min(1).max(64).optional(),
       bestOutlineScore: z.number().min(0).max(1).optional(),
+      // On-device signs that the photo is the printed sheet rather than any other picture.
+      sheetCheck: z.object({
+        standout: z.number().min(-1).max(1).optional(),
+        paper: z.number().min(0).max(1),
+        corners: z.number().int().min(0).max(4),
+      }).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -51,6 +57,7 @@ export const submitScan = createServerFn({ method: "POST" })
         reviewReason = "Another character scored higher; check the selected sheet.";
       }
     }
+    if (!reviewReason && data.outlineScore !== undefined && data.sheetCheck && sheetDoubt(data.sheetCheck)) reviewReason = NOT_A_SHEET_REASON;
     return insertScan(screen.cityId, data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason);
   });
 

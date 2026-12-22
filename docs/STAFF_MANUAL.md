@@ -79,9 +79,10 @@ Each waiting drawing shows a large thumbnail, the first name (if given), the cha
 The scanner compares the photo against the printed outline of the sheet the family selected. Drawings need a **25% match** or better to go straight to the TV. A drawing waits for a grown-up when:
 
 - **"Outline needs review · N% match"** — the photo didn't line up well, the sheet is the wrong one, or it isn't a coloring sheet at all.
+- **"This may be a photo of something else, not the coloring sheet."** — the picture scored enough to pass, but it does not look like a printed sheet: it resembles every sheet about equally (as ordinary camera photos do), the four black corner brackets are missing, or there is almost no blank paper in it. Look at the thumbnail and reject it if it is not a drawing.
 - **"Looks like Songbird, but Friendly Dragon was selected."** — the drawing matches a different sheet better. Approving keeps the character the family picked.
 
-Common reasons a correct drawing scores low: corners not dragged onto the black brackets, heavy shadows, a crumpled page, very dark coloring over the lines, or faint printing. You can approve it anyway if it looks right.
+Common reasons a correct drawing scores low: corners not dragged onto the black brackets, heavy shadows, a crumpled page, very dark coloring over the lines, black scribbles covering the whole page and its corner brackets, or faint printing. You can approve it anyway if it looks right.
 
 ### On the TV now
 

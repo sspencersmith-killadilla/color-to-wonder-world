@@ -12,8 +12,8 @@ import { Slider } from "@/components/ui/slider";
 import { demoSvg, type CharacterDef } from "@/lib/characters/registry";
 import { useCatalog } from "@/hooks/use-catalog";
 import { FRAME, FRAME_INSET, frameSvg } from "@/lib/characters/sheet";
-import { insetCrop, makeCutout, normalizeLighting, warpQuad, type Pt, type Px } from "@/lib/image-processing";
-import { crossCharacterMismatch, scoreCatalog, type OutlineMatch } from "@/lib/outline-match";
+import { crop, expandQuad, insetCrop, makeCutout, normalizeLighting, warpQuad, type Pt, type Px } from "@/lib/image-processing";
+import { cornerMarks, crossCharacterMismatch, paperShare, scoreCatalog, sheetDoubt, type OutlineMatch } from "@/lib/outline-match";
 import { svgToCanvas } from "@/lib/svg-raster";
 import { checkName, NAME_MAX } from "@/lib/name-filter";
 import { canvasToBase64Png } from "@/lib/svg-raster";
@@ -39,6 +39,11 @@ const OUT_W = 560;
 const OUT_H = Math.round((OUT_W * FRAME.h) / FRAME.w);
 const MATCH_W = 280;
 const MATCH_H = Math.round((MATCH_W * FRAME.h) / FRAME.w);
+// Extra room straightened around the dragged corners, so the printed corner
+// brackets are still in view when a dot lands a little inside them.
+const MATCH_MARGIN = 0.05;
+const MARGIN_X = Math.round(MATCH_W * MATCH_MARGIN);
+const MARGIN_Y = Math.round(MATCH_H * MATCH_MARGIN);
 const DEFAULT_CORNERS: Pt[] = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
 const RESET_SECONDS = 20;
 const PREVIEW_DELAY_MS = 60;
@@ -201,7 +206,8 @@ function ScanPage() {
       void (async () => {
         try {
           const quad = corners.map((p) => ({ x: p.x * source.width, y: p.y * source.height }));
-          const photo = warpQuad(sourcePx, quad, MATCH_W, MATCH_H);
+          const wide = warpQuad(sourcePx, expandQuad(quad, MATCH_MARGIN), MATCH_W + 2 * MARGIN_X, MATCH_H + 2 * MARGIN_Y);
+          const photo = crop(wide, MARGIN_X, MARGIN_Y, MATCH_W, MATCH_H);
           const references: { id: string; pixels: Px }[] = [];
           for (const candidate of allCharacters) {
             if (cancelled) return;
@@ -215,8 +221,12 @@ function ScanPage() {
             references.push({ id: candidate.id, pixels: cached.pixels });
           }
           if (cancelled) return;
-          const result = scoreCatalog(normalizeLighting(insetCrop(photo, FRAME_INSET)), def.id, references);
-          if (!cancelled) setOutline(result);
+          const inner = insetCrop(photo, FRAME_INSET);
+          const result = scoreCatalog(normalizeLighting(inner), def.id, references);
+          // An ordinary camera photo can overlap enough lines to pass the score, so also
+          // ask whether this looks like the printed sheet at all.
+          const checked = { ...result, paper: paperShare(inner), corners: cornerMarks(normalizeLighting(wide)) };
+          if (!cancelled) setOutline({ ...checked, matched: result.matched && !sheetDoubt(checked) });
         } catch {
           // If a reference cannot be rasterized, fail safe to staff review.
           if (!cancelled) setOutline({ score: 0, matched: false });
@@ -232,6 +242,8 @@ function ScanPage() {
     try {
       const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen, outlineScore: outline.score,
         ...(outline.bestCharacterId && outline.bestScore !== undefined ? { bestCharacterId: outline.bestCharacterId, bestOutlineScore: outline.bestScore } : {}),
+        ...(outline.paper !== undefined && outline.corners !== undefined
+          ? { sheetCheck: { paper: outline.paper, corners: outline.corners, ...(outline.standout !== undefined ? { standout: outline.standout } : {}) } } : {}),
       } });
       setResult(r); setStatus("idle"); setStep(4);
       void QRCode.toDataURL(`${window.location.origin}/keepsake/${r.id}`, { margin: 1, width: 360, color: { dark: "#24324a", light: "#ffffff" } }).then(setKeepQr).catch(() => {});

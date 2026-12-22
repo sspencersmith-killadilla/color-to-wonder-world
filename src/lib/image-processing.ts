@@ -53,6 +53,16 @@ export function warpQuad(src: Px, quad: Pt[], outW: number, outH: number): Px {
   return { data: out, width: outW, height: outH };
 }
 
+/** Grow a quad (tl,tr,br,bl) outward by `margin` of its own size, following its perspective. */
+export function expandQuad(quad: Pt[], margin: number): Pt[] {
+  const m = squareToQuad(quad);
+  const at = (u: number, v: number): Pt => {
+    const w = m[6]! * u + m[7]! * v + 1;
+    return { x: (m[0]! * u + m[1]! * v + m[2]!) / w, y: (m[3]! * u + m[4]! * v + m[5]!) / w };
+  };
+  return [at(-margin, -margin), at(1 + margin, -margin), at(1 + margin, 1 + margin), at(-margin, 1 + margin)];
+}
+
 /**
  * Flatten lighting: estimate the paper colour across the page (coarse blocks,
  * max-filtered so ink doesn't count as paper), then divide it out per channel.

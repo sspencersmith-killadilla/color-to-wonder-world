@@ -237,6 +237,8 @@ The warning may say **Looks like Songbird, but Friendly Dragon was selected.** T
 
 Automatic approval now requires at least a **25% match**. The check is led by whether the printed lines are present, so coloring or scribbling outside the lines is allowed; heavy stray dark strokes count only lightly, checks individual parts of the drawing so missing details cannot be hidden by a matching body. A confident alternative only four percentage points better also triggers review. This deliberately favors staff review over letting uncertain photos onto a TV; correctly colored sheets may need review too. This is an outline check, not a guarantee about image content.
 
+Ordinary camera photos (people, pets, rooms) can overlap enough lines by chance to reach 25%, so the scanner also asks whether the picture looks like a printed sheet at all. It is held with **This may be a photo of something else, not the coloring sheet.** when the selected sheet does not stand out from the other sheets in the catalog (at least 12 percentage points more of its lines found than the typical other sheet, or 5 points when at least three of the four black corner brackets are visible), or when under 12% of the picture is blank paper. All of this still runs on the tablet; the photo is never uploaded. A sheet scribbled over in black from edge to edge, corners included, may also be held.
+
 ### On the TV now
 
 For each listed approved drawing, staff can:
