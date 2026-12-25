@@ -3,6 +3,8 @@ import { cleanupDue, localParts } from "./local-time";
 import { outlineNeedsReview, shouldAutoApprove } from "./outline-match";
 import { parseWorldAreas } from "./world-areas";
 import { splitCredential } from "./cities";
+import { bumpStats } from "./reports.server";
+import { holdKey } from "./reports";
 
 const BUCKET = "cutouts";
 export const MAIN_CITY = "main";
@@ -61,12 +63,13 @@ export async function signUrls(paths: string[]): Promise<Record<string, string>>
   return out;
 }
 
-export async function insertScan(city: string, characterId: string, firstName: string | null, png: Uint8Array, screenId = "main", outlineScore?: number, reviewReason?: string) {
+export async function insertScan(city: string, characterId: string, firstName: string | null, png: Uint8Array, screenId = "main", outlineScore?: number, reviewReason?: string, extra: { theme?: string; viaQr?: boolean } = {}) {
   const settings = await getSettings(city);
   const path = `${crypto.randomUUID()}.png`;
   const up = await supabaseAdmin.storage.from(BUCKET).upload(path, png, { contentType: "image/png" });
   if (up.error) throw new Error(up.error.message);
   const approved = shouldAutoApprove(settings.approval_mode, outlineScore, !!reviewReason);
+  const savedReason = reviewReason ?? (outlineNeedsReview(outlineScore) ? "outline-mismatch" : null);
   const { data: row, error } = await supabaseAdmin.from("scans").insert({
     city_id: city,
     character_id: characterId,
@@ -76,7 +79,8 @@ export async function insertScan(city: string, characterId: string, firstName: s
     status: approved ? "approved" : "pending",
     approved_at: approved ? new Date().toISOString() : null,
     outline_score: outlineScore ?? null,
-    review_reason: reviewReason ?? (outlineNeedsReview(outlineScore) ? "outline-mismatch" : null),
+    review_reason: savedReason,
+    world_theme: extra.theme ?? null,
   }).select("id").single();
   if (error) {
     await supabaseAdmin.storage.from(BUCKET).remove([path]);
@@ -85,6 +89,15 @@ export async function insertScan(city: string, characterId: string, firstName: s
   const { date } = localParts(settings.timezone);
   const count = settings.scans_today_date === date ? settings.scans_today + 1 : 1;
   await supabaseAdmin.from("world_settings").update({ scans_today: count, scans_today_date: date }).eq("city_id", city);
+  const held = holdKey(approved, savedReason);
+  await bumpStats({ city, timezone: settings.timezone, characterId, screenId, theme: extra.theme }, {
+    submitted: 1,
+    ...(approved ? { auto_approved: 1 } : {}),
+    ...(held ? { [held]: 1 } : {}),
+    ...(firstName ? { named: 1 } : {}),
+    ...(extra.viaQr ? { qr_launch: 1 } : {}),
+    ...(outlineScore !== undefined ? { score_sum: outlineScore, score_count: 1 } : {}),
+  });
   return { approved, id: row.id };
 }
 
@@ -180,9 +193,11 @@ export async function getCustomWorldImage(id: string, city?: string) {
 
 /** Take-home keepsake: the cutout for one scan, while it still exists (deleted at nightly cleanup). */
 export async function getKeepsakeScan(id: string) {
-  const { data, error } = await supabaseAdmin.from("scans").select("character_id,first_name,image_path").eq("id", id).maybeSingle();
+  const { data, error } = await supabaseAdmin.from("scans").select("character_id,first_name,image_path,city_id,screen_id,world_theme,created_at").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
+  const tz = await supabaseAdmin.from("world_settings").select("timezone").eq("city_id", data.city_id).maybeSingle();
+  if (tz.data) await bumpStats({ city: data.city_id, timezone: tz.data.timezone, at: new Date(data.created_at), characterId: data.character_id, screenId: data.screen_id, theme: data.world_theme }, { keepsake_opens: 1 });
   const urls = await signUrls([data.image_path]);
   return { characterId: data.character_id, name: data.first_name, url: urls[data.image_path] ?? "" };
 }
@@ -218,4 +233,20 @@ export async function checkSignupAllowed(ip: string, now = Date.now()) {
 export async function recordSignup(ip: string, cityId: string) {
   const ipHash = await hashPin(ip, "city-signup");
   await supabaseAdmin.from("city_signups").insert({ ip_hash: ipHash, city_id: cityId });
+}
+
+/** Counts a staff decision in the anonymous tallies, filed under the hour the drawing was sent. */
+export async function recordStaffOutcome(city: string, id: string, action: "approve" | "reject" | "remove", run: () => Promise<number>) {
+  const { data: scan } = await supabaseAdmin.from("scans").select("character_id,screen_id,world_theme,created_at,status").eq("id", id).eq("city_id", city).maybeSingle();
+  const count = await run();
+  if (!scan || count === 0) return count;
+  const created = new Date(scan.created_at);
+  const delta = action === "approve"
+    ? (scan.status === "pending" ? { staff_approved: 1, wait_seconds: Math.max(0, Math.round((Date.now() - created.getTime()) / 1000)), wait_count: 1 } : null)
+    : scan.status === "pending" ? { rejected: 1 } : { removed: 1 };
+  if (delta) {
+    const settings = await getSettings(city);
+    await bumpStats({ city, timezone: settings.timezone, at: created, characterId: scan.character_id, screenId: scan.screen_id, theme: scan.world_theme }, delta);
+  }
+  return count;
 }

@@ -32,3 +32,5 @@
 - [x] Add owner-only library management, separate owner password confirmed
 - [x] Archive and restore world themes and screens within each library
 - [x] Verify privacy and archive flows and update instructions
+
+- [x] Staff Reports tab: anonymous tallies, charts, date ranges, CSV export, print, owner 30-day count

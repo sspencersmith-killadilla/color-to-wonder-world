@@ -297,6 +297,10 @@ These are selected in **Screens**:
 - **Waiting for approval:** Pending drawings across all screens.
 - **On the TV now:** Approved drawings currently returned by the staff display list.
 
+### Reports
+
+The **Reports** tab keeps anonymous counts after the nightly deletion: drawings scanned per day, busiest hours and weekdays, the most-used coloring sheets, screens and worlds, how many drawings were held and why, approval waits, QR-code starts and keepsake page opens. Choose **Today**, **7 days**, **30 days**, **This year** or custom dates, then download **Daily numbers (CSV)** or **Sheets (CSV)**, or **Print**. No drawing, name or personal detail is stored in these numbers, and each library sees only its own. See section 18 of the staff manual.
+
 ## 11. Using multiple TVs and rooms
 
 One staff dashboard can manage several independent displays. Each screen can have its own world and receives only submissions sent to that screen.

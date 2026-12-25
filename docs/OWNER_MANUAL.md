@@ -10,7 +10,7 @@ Ordinary staff pages remain limited to their own library. The owner page does no
 
 ## Library directory and links
 
-**Libraries** lists up to 50 libraries per page, with their name, web name and Active or Removed state. Use **Previous** and **Next** for additional pages. Removed libraries are shown for clarity but have no active management controls.
+**Libraries** lists up to 50 libraries per page, with their name, web name, Active or Removed state and, for active libraries, how many drawings were scanned in the last 30 days (a count only; owners cannot see any library's drawings or names). Removing a library also deletes its report numbers. Use **Previous** and **Next** for additional pages. Removed libraries are shown for clarity but have no active management controls.
 
 **Copy staff link** copies `/staff?city=WEB_NAME`. **Copy TV link** copies `/world?screen=WEB_NAME-main`. A library may have additional screens managed by its own staff. These buttons do not reveal its PIN.
 

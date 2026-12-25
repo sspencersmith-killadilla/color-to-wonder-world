@@ -1,4 +1,5 @@
 import { useSession, setResponseHeader } from "@tanstack/react-start/server";
+import { cityTotals, deleteCityStats } from "./reports.server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { deleteScans, hashPin, MAIN_CITY } from "./world.server";
@@ -35,7 +36,9 @@ export async function listOwnerLibraries(page: number) {
   await requireOwner();
   const { data, error, count } = await supabaseAdmin.from("cities").select("id,name,active,created_at", { count: "exact" }).neq("id", MAIN_CITY).order("created_at", { ascending: false }).order("id").range(page * 50, page * 50 + 49);
   if (error) throw new Error(error.message);
-  return { libraries: data.map((c) => ({ id: c.id, name: c.name, active: c.active, createdAt: c.created_at })), total: count ?? 0 };
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const drawings = await cityTotals(data.map((c) => c.id), since);
+  return { libraries: data.map((c) => ({ id: c.id, name: c.name, active: c.active, createdAt: c.created_at, drawings30: drawings[c.id] ?? 0 })), total: count ?? 0 };
 }
 export async function resetLibraryPin(id: string, pin: string) {
   await requireOwner();
@@ -54,6 +57,7 @@ export async function removeLibrary(id: string) {
   const screens = await supabaseAdmin.from("screens").update({ active: false }).eq("city_id", id);
   if (screens.error) throw new Error(screens.error.message);
   await deleteScans("all", id);
+  await deleteCityStats(id);
   const removed = await supabaseAdmin.from("cities").update({ active: false }).eq("id", id);
   if (removed.error) throw new Error(removed.error.message);
 }

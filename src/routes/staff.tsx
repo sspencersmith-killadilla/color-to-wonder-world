@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, EyeOff, Eye, Lock, LogOut, Trash2, TriangleAlert, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,10 +21,14 @@ import { THEMES } from "@/lib/themes";
 import { getCityLabel, getStaffData, staffAction, staffLogin, updateScreen, updateSettings } from "@/lib/world.functions";
 import { CITY_ID, staffCredential } from "@/lib/cities";
 
+const ReportsPanel = lazy(() => import("@/components/staff/ReportsPanel").then((m) => ({ default: m.ReportsPanel })));
+type StaffTab = "approvals" | "reports" | "setup";
+
 export const Route = createFileRoute("/staff")({
-  validateSearch: (search: Record<string, unknown>): { tab?: "approvals" | "setup"; city?: string } => {
+  validateSearch: (search: Record<string, unknown>): { tab?: "reports" | "setup"; city?: string } => {
     const city = typeof search["city"] === "string" && CITY_ID.test(search["city"]) && search["city"] !== "main" ? search["city"] : undefined;
-    return { ...(search["tab"] === "setup" ? { tab: "setup" as const } : {}), ...(city ? { city } : {}) };
+    const tab = search["tab"] === "setup" ? "setup" as const : search["tab"] === "reports" ? "reports" as const : undefined;
+    return { ...(tab ? { tab } : {}), ...(city ? { city } : {}) };
   },
   head: () => ({
     meta: [
@@ -87,9 +91,9 @@ function PinGate({ city, onOk }: { city: string | undefined; onOk: (pin: string)
 }
 
 function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
-  const tab = Route.useSearch().tab ?? "approvals";
+  const tab: StaffTab = Route.useSearch().tab ?? "approvals";
   const navigate = Route.useNavigate();
-  const setTab = (t: "approvals" | "setup") => void navigate({ to: ".", search: (prev) => ({ ...(prev.city ? { city: prev.city } : {}), ...(t === "setup" ? { tab: "setup" as const } : {}) }), replace: true });
+  const setTab = (t: StaffTab) => void navigate({ to: ".", search: (prev) => ({ ...(prev.city ? { city: prev.city } : {}), ...(t !== "approvals" ? { tab: t } : {}) }), replace: true });
   const qc = useQueryClient();
   const key = ["staff", pin];
   const fetchData = useServerFn(getStaffData);
@@ -143,7 +147,7 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <h1 className="text-4xl font-bold">Staff dashboard</h1>
           {!d.city.isMain && <p className="mt-1 text-lg text-muted-foreground">{d.city.name}</p>}
@@ -151,15 +155,16 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
         <Button variant="outline" size="lg" className="min-h-12" onClick={onSignOut}><LogOut /> Lock</Button>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-3 print:hidden">
         <Stat label="Scans today" value={d.scansToday} />
         <Stat label="Waiting for approval" value={pending.length} />
         <Stat label="On the TV now" value={live.length} />
       </section>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v === "setup" ? "setup" : "approvals")} className="grid gap-6">
-        <TabsList className="h-auto w-full justify-start gap-2 rounded-2xl p-2 sm:w-fit">
+      <Tabs value={tab} onValueChange={(v) => setTab(v === "setup" || v === "reports" ? v : "approvals")} className="grid gap-6">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-2 rounded-2xl p-2 sm:w-fit print:hidden">
           <TabsTrigger value="approvals" className="min-h-12 px-5 text-base">Approvals{pending.length > 0 ? ` (${pending.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="reports" className="min-h-12 px-5 text-base">Reports</TabsTrigger>
           <TabsTrigger value="setup" className="min-h-12 px-5 text-base">Settings & worlds</TabsTrigger>
         </TabsList>
         <TabsContent value="approvals" className="mt-0 grid gap-6">
@@ -240,6 +245,16 @@ function Dashboard({ pin, onSignOut }: { pin: string; onSignOut: () => void }) {
           </div>
         )}
       </section>
+        </TabsContent>
+        <TabsContent value="reports" className="mt-0 grid gap-6">
+          <Suspense fallback={<p className="text-center text-lg text-muted-foreground">Loading…</p>}>
+            <ReportsPanel
+              pin={pin} libraryName={d.city.isMain ? "StoryWorld Live" : d.city.name}
+              sheetLabel={(id) => characters.find((c) => c.id === id)?.label ?? "Removed sheet"}
+              screenLabel={(id) => [...d.screens, ...d.archivedScreens].find((s) => s.id === id)?.label ?? "Removed screen"}
+              worldLabel={(id) => THEMES.find((t) => t.id === id)?.label ?? worlds.find((w) => w.id === id)?.label ?? (id === "unknown" ? "Not recorded" : "Removed world")}
+            />
+          </Suspense>
         </TabsContent>
         <TabsContent value="setup" className="mt-0 grid gap-6">
       <section className="grid gap-4 rounded-[2rem] bg-card p-6 shadow-pop md:grid-cols-2">

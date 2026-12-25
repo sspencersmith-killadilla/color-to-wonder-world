@@ -7,9 +7,12 @@ import { checkName } from "./name-filter";
 import { worldAreasSchema } from "./world-areas";
 import { CUSTOM_WORLD_ID, WORLD_IMAGE_DATA_URL, parseCharacterWorlds } from "./world-rules";
 import {
-  customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin, createCity, getCityName, MAIN_CITY,
+  customCharacterExists, deleteScans, getScreen, lifetimeCutoff, listScreens, getCustomWorldImage, getKeepsakeScan, getSettings, listCustomWorlds, insertScan, listCustomCharacters, requireStaff, signUrls, verifyPin, createCity, getCityName, MAIN_CITY, recordStaffOutcome,
 } from "./world.server";
 import { CITY_ID } from "./cities";
+import { ISO_DATE, REPORT_PRESETS, clampRange, presetRange, previousRange } from "./reports";
+import { loadReport } from "./reports.server";
+import { localParts } from "./local-time";
 import { parseArchivedCharacters, updateArchivedCharacters } from "./sheet-archive";
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
@@ -34,6 +37,8 @@ export const submitScan = createServerFn({ method: "POST" })
         paper: z.number().min(0).max(1),
         corners: z.number().int().min(0).max(4),
       }).optional(),
+      // True when the family started from the QR code printed on this sheet.
+      viaQr: z.boolean().optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -58,7 +63,7 @@ export const submitScan = createServerFn({ method: "POST" })
       }
     }
     if (!reviewReason && data.outlineScore !== undefined && data.sheetCheck && sheetDoubt(data.sheetCheck, data.outlineScore)) reviewReason = notASheetReason(data.sheetCheck);
-    return insertScan(screen.cityId, data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason);
+    return insertScan(screen.cityId, data.characterId, nameCheck.name, bytes, screen.id, data.outlineScore, reviewReason, { theme: screen.theme, ...(data.viaQr ? { viaQr: true } : {}) });
   });
 
 // The TV: approved characters + display settings. Only public-safe fields.
@@ -108,7 +113,6 @@ export const getStaffData = createServerFn({ method: "POST" })
       .eq("city_id", city).or(`status.eq.pending,and(status.eq.approved,approved_at.gte.${cutoff})`).order("created_at", { ascending: true }).limit(200);
     if (error) throw new Error(error.message);
     const urls = await signUrls(rows.map((r) => r.image_path));
-    const { localParts } = await import("./local-time");
     const today = localParts(settings.timezone).date;
     return {
       settings: {
@@ -143,13 +147,36 @@ export const staffAction = createServerFn({ method: "POST" })
       return { count };
     }
     if (!data.id) throw new Error("Missing id");
-    if (data.action === "reject" || data.action === "remove") return { count: await deleteScans([data.id], city) };
+    const id = data.id;
+    if (data.action === "reject" || data.action === "remove") return { count: await recordStaffOutcome(city, id, data.action, () => deleteScans([id], city)) };
     const patch =
       data.action === "approve" ? { status: "approved", approved_at: new Date().toISOString() }
       : { name_hidden: data.action === "hideName" };
-    const { error } = await (await admin()).from("scans").update(patch).eq("id", data.id).eq("city_id", city);
-    if (error) throw new Error(error.message);
-    return { count: 1 };
+    const update = async () => {
+      const { error } = await (await admin()).from("scans").update(patch).eq("id", id).eq("city_id", city);
+      if (error) throw new Error(error.message);
+      return 1;
+    };
+    return { count: data.action === "approve" ? await recordStaffOutcome(city, id, "approve", update) : await update() };
+  });
+
+/** Staff: anonymous totals for this library only. Counts, never drawings or names. */
+export const getReport = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    pinSchema.extend({
+      preset: z.enum(REPORT_PRESETS).optional(),
+      from: z.string().regex(ISO_DATE).optional(),
+      to: z.string().regex(ISO_DATE).optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const city = await requireStaff(data.pin);
+    const settings = await getSettings(city);
+    const today = localParts(settings.timezone).date;
+    const range = data.from && data.to ? clampRange(data.from, data.to, today) : presetRange(data.preset ?? "30d", today);
+    const before = previousRange(range.from, range.to);
+    const [current, previous] = await Promise.all([loadReport(city, range.from, range.to), loadReport(city, before.from, before.to)]);
+    return { ...range, today, report: current, previousTotals: previous.totals };
   });
 
 const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

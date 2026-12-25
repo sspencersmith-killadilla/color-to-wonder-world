@@ -240,7 +240,7 @@ function ScanPage() {
     if (!cutout.current || !def || !nameCheck.ok || !outline) return;
     setStatus("sending");
     try {
-      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen, outlineScore: outline.score,
+      const r = await submit({ data: { characterId: def.id, firstName: nameCheck.name ?? "", pngBase64: canvasToBase64Png(cutout.current), screenId: screen, outlineScore: outline.score, ...(character && character === def.id ? { viaQr: true } : {}),
         ...(outline.bestCharacterId && outline.bestScore !== undefined ? { bestCharacterId: outline.bestCharacterId, bestOutlineScore: outline.bestScore } : {}),
         ...(outline.paper !== undefined && outline.corners !== undefined
           ? { sheetCheck: { paper: outline.paper, corners: outline.corners, ...(outline.standout !== undefined ? { standout: outline.standout } : {}) } } : {}),

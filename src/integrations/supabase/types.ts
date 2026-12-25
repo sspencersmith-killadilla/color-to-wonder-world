@@ -135,6 +135,82 @@ export type Database = {
         }
         Relationships: []
       }
+      scan_stats: {
+        Row: {
+          auto_approved: number
+          character_id: string
+          city_id: string
+          day: string
+          held_approval: number
+          held_low_match: number
+          held_not_sheet: number
+          held_wrong_sheet: number
+          hour: number
+          keepsake_opens: number
+          named: number
+          qr_launch: number
+          rejected: number
+          removed: number
+          score_count: number
+          score_sum: number
+          screen_id: string
+          staff_approved: number
+          submitted: number
+          theme: string
+          wait_count: number
+          wait_seconds: number
+        }
+        ComputedFields: never
+        Insert: {
+          auto_approved?: number
+          character_id: string
+          city_id: string
+          day: string
+          held_approval?: number
+          held_low_match?: number
+          held_not_sheet?: number
+          held_wrong_sheet?: number
+          hour: number
+          keepsake_opens?: number
+          named?: number
+          qr_launch?: number
+          rejected?: number
+          removed?: number
+          score_count?: number
+          score_sum?: number
+          screen_id: string
+          staff_approved?: number
+          submitted?: number
+          theme: string
+          wait_count?: number
+          wait_seconds?: number
+        }
+        Update: {
+          auto_approved?: number
+          character_id?: string
+          city_id?: string
+          day?: string
+          held_approval?: number
+          held_low_match?: number
+          held_not_sheet?: number
+          held_wrong_sheet?: number
+          hour?: number
+          keepsake_opens?: number
+          named?: number
+          qr_launch?: number
+          rejected?: number
+          removed?: number
+          score_count?: number
+          score_sum?: number
+          screen_id?: string
+          staff_approved?: number
+          submitted?: number
+          theme?: string
+          wait_count?: number
+          wait_seconds?: number
+        }
+        Relationships: []
+      }
       scans: {
         Row: {
           approved_at: string | null
@@ -149,6 +225,7 @@ export type Database = {
           review_reason: string | null
           screen_id: string
           status: string
+          world_theme: string | null
         }
         ComputedFields: never
         Insert: {
@@ -164,6 +241,7 @@ export type Database = {
           review_reason?: string | null
           screen_id?: string
           status?: string
+          world_theme?: string | null
         }
         Update: {
           approved_at?: string | null
@@ -178,6 +256,7 @@ export type Database = {
           review_reason?: string | null
           screen_id?: string
           status?: string
+          world_theme?: string | null
         }
         Relationships: []
       }
@@ -281,7 +360,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      bump_scan_stats: {
+        Args: {
+          p_character: string
+          p_city: string
+          p_day: string
+          p_delta: Json
+          p_hour: number
+          p_screen: string
+          p_theme: string
+        }
+        Returns: undefined
+      }
+      scan_stats_city_totals: {
+        Args: { p_cities: string[]; p_from: string }
+        Returns: {
+          city_id: string
+          submitted: number
+        }[]
+      }
+      scan_stats_report: {
+        Args: { p_city: string; p_from: string; p_to: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

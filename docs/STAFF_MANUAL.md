@@ -25,6 +25,7 @@ Public site: **https://storyworldlive.shrinkify.org**
 15. Running StoryWorld as a city (not the main site)
 16. Troubleshooting
 17. Quick-reference card
+18. The Reports tab
 
 ---
 
@@ -123,7 +124,7 @@ If a **Use …** time-zone button appears, tap it only if it shows your library'
 
 ### Counters
 
-- **Scans today** — submissions since midnight, library time.
+- **Scans today** — submissions since midnight, library time. For earlier days, weeks and months, open the **Reports** tab (section 18).
 - **Waiting for approval** — drawings in the queue.
 - **On the TV now** (grouped by screen when you have more than one) — approved drawings currently showing.
 
@@ -253,6 +254,7 @@ After launching, the success screen shows a QR code. A parent scans it to save t
 - TVs reload themselves overnight.
 - Optional: tap **Clear the world** if you want everything gone right away.
 - Lock the staff dashboard.
+- The numbers on the **Reports** tab are not deleted: they are counts only and contain no drawing, name or anything about a person.
 
 If a family asks for a drawing to be deleted immediately, find it under **On the TV now** (or the queue) and tap **Remove** / **Reject**.
 
@@ -352,3 +354,48 @@ If your library set itself up at `/get-started`, everything above applies to you
 **Archive sheets:** Settings & worlds → Coloring sheets → archive icon. Bring them back from **Archived sheets**.
 
 **New library, no permission needed:** `/get-started` → name, web name, own PIN, time zone → print the launch page. One library per network per hour.
+
+**Numbers for a board report:** Reports → pick the period → **Daily numbers (CSV)**, **Sheets (CSV)** or **Print**.
+
+## 18. The Reports tab
+
+**Reports** sits between **Approvals** and **Settings & worlds**. It shows long-term numbers for your library only, so you can answer "how many children took part this summer?" without keeping a single drawing.
+
+### What is and isn't kept
+
+- Kept: **counts** — how many drawings were scanned, on which day and hour, for which coloring sheet, screen and world, and what happened to them.
+- Never kept: drawings, names, photos, ages, accounts, devices or anything that identifies a person. Pictures and names are still deleted every night and by **Clear the world**; the counts stay.
+- Counting began on the day Reports was switched on. Earlier days are empty.
+- Staff of another library can never see your numbers, and you can never see theirs.
+
+### Choose a period
+
+Tap **Today**, **7 days**, **30 days** or **This year**, or enter **From** and **To** dates and tap **Show these dates**. Days follow your library time zone. A custom period can be up to 800 days and cannot run into the future.
+
+### The headline numbers
+
+| Number | Meaning |
+| --- | --- |
+| Drawings scanned | Every drawing sent from the scanner, with the change against the same number of days just before. |
+| Went straight to the TV | Drawings that appeared without staff approval. |
+| Held for staff | Drawings that waited in the Approval queue. |
+| Approved by staff | Held drawings you approved, with the typical wait between sending and approval. |
+| Rejected by staff | Held drawings you rejected. "Left undecided" were still waiting at cleanup; "removed from the TV" were taken down after showing. |
+| Busiest day | The day with the most drawings, and the daily average for the period. |
+
+### The charts and lists
+
+- **Drawings each day** — one bar per day; periods longer than about three months are grouped by month.
+- **Busiest hours** and **Busiest days of the week** — when to staff the scanner.
+- **Coloring sheets** — most scanned first, with each sheet's average outline match and how many were held or rejected. A sheet with a low average match or many holds may need simpler, bolder line art.
+- **By screen** and **By world** — which room and which background the drawings were sent to.
+- **Why drawings were held** — approval mode was on, the outline match was too low, it looked like a different sheet, or it didn't look like a coloring sheet at all.
+- **How families took part** — started from the QR code on a sheet or picked the sheet on the scanner, how many added a first name, and how many times a take-home keepsake page was opened.
+
+A sheet, screen or world you have since removed still counts, labelled "Removed sheet", "Removed screen" or "Removed world".
+
+### Download or print
+
+- **Daily numbers (CSV)** — one row per day; opens in Excel, Numbers or Google Sheets.
+- **Sheets (CSV)** — one row per coloring sheet.
+- **Print** — prints the report you are looking at (or saves it as a PDF from the print window).
